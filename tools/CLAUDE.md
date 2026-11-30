@@ -33,6 +33,7 @@ Tools will be documented as they are used. If you use a tool, update this file w
 | `aggchainFEPTools/` | AggchainFEP-specific operations |
 | `aggLayerGatewayTools/` | AgglayerGateway operations |
 | `createSovereignGenesis/` | Create sovereign chain genesis |
+| `createSovereignGenesisAnvil/` | Create sovereign chain genesis on Anvil (real deployment, no zkevm-commonjs); keeps the genesis base bridge & GER addresses |
 | `createSovereignGenesisWithHardhat/` | Create sovereign genesis using Hardhat |
 | `auditGenesis/` | Audit a sovereign genesis: compare it against the L2 genesis block, check L2 timelock roles, inspect the timelock adminAddress on L1 (EOA / Safe original setup) and its deployment on L2; writes a markdown report |
 | `changeDelayTimelock/` | Change timelock delay |
