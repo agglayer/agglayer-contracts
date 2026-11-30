@@ -96,7 +96,6 @@
   - [❱ newDeployments](contracts/newDeployments/README.md)
     - [AgglayerManagerNotUpgraded](contracts/newDeployments/AgglayerManagerNotUpgraded.sol/contract.AgglayerManagerNotUpgraded.md)
   - [❱ periphery](contracts/periphery/README.md)
-    - [BatchL2DataCreatedRollup](contracts/periphery/BatchL2DataCreatedRollup.sol/contract.BatchL2DataCreatedRollup.md)
     - [ClaimCompressor](contracts/periphery/ClaimCompressor.sol/contract.ClaimCompressor.md)
   - [❱ previousVersions](contracts/previousVersions/README.md)
     - [❱ 10.1.0](contracts/previousVersions/10.1.0/README.md)

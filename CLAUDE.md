@@ -17,13 +17,13 @@ contracts/          Main Solidity contracts (0.8.28 primary)
   mocks/            16 mock contracts for testing
   verifiers/        Verifier contracts (FflonkVerifiers are DEPRECATED)
   previousVersions/ Legacy contract versions (kept for upgrade testing)
-  periphery/        ClaimCompressor, BatchL2DataCreatedRollup
+  periphery/        ClaimCompressor
   deployment/       PolygonZkEVMDeployer (CREATE2 factory)
   newDeployments/   AgglayerManagerNotUpgraded
 deployment/         Deployment scripts (v2 + testnet)
   v2/               Main deployment sequence (4 numbered scripts)
   helpers/          Deployment utilities
-upgrade/            19 upgrade script directories for various versions
+upgrade/            L2 sovereign upgrade scripts (3 active directories)
 test/               Tests (Hardhat + Foundry)
   contractsv2/      Main Hardhat test suite (31+ test files)
   forge/            Foundry tests (fuzz, base, utils)
@@ -186,7 +186,7 @@ Three OZ versions coexist for backwards compatibility (breaking changes between 
 
 ## Sovereign Chains
 
-The `contracts/sovereignChains/` directory contains **L2 contracts** for sovereign chains (AgglayerBridgeL2, AgglayerGERL2, AggOracleCommittee). These are deployed on the sovereign chain itself, not on L1. Current active upgrade scripts for sovereign chains: `upgrade/upgradeEtrogSovereign/` and `upgrade/upgradeSovereignBridge-v1.2.0/`.
+The `contracts/sovereignChains/` directory contains **L2 contracts** for sovereign chains (AgglayerBridgeL2, AgglayerGERL2, AggOracleCommittee). These are deployed on the sovereign chain itself, not on L1. Current active upgrade scripts for sovereign chains: `upgrade/upgradeEtrogSovereign/`, `upgrade/upgradeGERToSovereign/` and `upgrade/upgradeSovereignBridge-v1.2.0/`.
 
 ## Workflow
 
@@ -208,7 +208,7 @@ To register a new chain, use the `tools/createNewRollup/` tool.
 - `PolygonZkEVMDeployer` -- deprecated
 - `PolygonZkEVMEtrog`, `PolygonPessimisticConsensus` consensus types -- deprecated
 - `contracts/previousVersions/` -- old versions kept for testing only, unused
-- Most `upgrade/` directories are historical; current ones are `upgradeEtrogSovereign/` and `upgradeSovereignBridge-v1.2.0/`
+- Current `upgrade/` directories: `upgradeEtrogSovereign/`, `upgradeGERToSovereign/` and `upgradeSovereignBridge-v1.2.0/`
 
 ## Mainnet Verification
 

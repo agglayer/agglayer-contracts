@@ -4,23 +4,18 @@ Upgrade scripts for Agglayer contracts. Each subdirectory targets a specific ver
 
 ## Current (Active) Upgrade Scripts
 
-| Directory                        | Target                                          |
-| -------------------------------- | ----------------------------------------------- |
-| `upgradeEtrogSovereign/`         | Etrog to Sovereign chain upgrade (L2 contracts) |
-| `upgradeSovereignBridge-v1.2.0/` | Sovereign bridge v1.2.0 to modular v1.3.0 (L2)  |
+| Directory                        | Target                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------ |
+| `upgradeEtrogSovereign/`         | Etrog to Sovereign chain upgrade: bridge L2 + GER L2                           |
+| `upgradeGERToSovereign/`         | GER L2 only (`PolygonZkEVMGlobalExitRootL2Pessimistic` -> `AgglayerGERL2`)     |
+| `upgradeSovereignBridge-v1.2.0/` | Sovereign bridge v1.2.0 to modular v1.3.0 (L2)                                 |
 
-Most other directories are historical and should be cleaned up.
-
-## Upgrade Scripts (Historical)
-
-These are kept for reference but are not actively used:
-
-`upgradeToV2/`, `upgradeV3/`, `upgradeV12/`, `fullUpgradeV12/`, `upgradePessimistic/`, `upgradePessimisticV2/`, `upgradeSovereign/`, `upgradeSovereignV2/`, `upgradeGERToSovereign/`, `upgradeSbridge1011/`, `upgrade-sbridge-10.1.2/`, `upgrade-rollupManager-v0.3.1/`, `upgradeBanana/`, `importOZState/`, `tool-regen-upgrade-info/`
+Historical upgrade scripts were removed; check git history or older release tags for them.
 
 ## Shared Files
 
 - `utils.ts` -- Shared upgrade utilities
-- `arguments.js` -- Upgrade constructor arguments
+- `arguments.js` -- Scratch file for `hardhat verify --constructor-args` (scripts print the arguments to paste here)
 - `bridgeUpgradeUtils.ts`, `bridgeFork.ts` -- Checked proxy/timelock preparation and local fork execution
 - `previousVersions/bridge/` -- Frozen Solidity sources and compiler snapshots used by bridge upgrade tests
 
