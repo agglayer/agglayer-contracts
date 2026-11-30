@@ -1,5 +1,45 @@
 /* eslint-disable @typescript-eslint/naming-convention */
 import { execSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import { SUPPORT_BRIDGE_PROXY } from '../../src/constants';
+
+/// Public genesis bases shipped with the tool, in `./genesis-base/<name>.json`
+export const PUBLIC_GENESIS_BASES = ['mainnet', 'cardona'];
+
+/**
+ * Bridge proxy address of a genesis base
+ * @param genesis genesis base file
+ * @returns bridge proxy address, undefined if there is none
+ */
+export function getGenesisBridgeAddress(genesis: { genesis: any[] }): string | undefined {
+    return genesis.genesis.find((obj) => SUPPORT_BRIDGE_PROXY.includes(obj.contractName))?.address;
+}
+
+/**
+ * Select the genesis base:
+ * - the public genesis base (mainnet, cardona) whose bridge matches the on-chain bridge address
+ * - otherwise, the local `./genesis-base.json`
+ * @param bridgeAddress on-chain bridge address of the rollup manager
+ * @returns genesis base name, path and content
+ */
+export function selectGenesisBase(bridgeAddress: string): { name: string; path: string; genesis: { genesis: any[] } } {
+    const selected = PUBLIC_GENESIS_BASES.map((name) => {
+        const genesisPath = path.join(__dirname, 'genesis-base', `${name}.json`);
+        return { name, path: genesisPath, genesis: JSON.parse(fs.readFileSync(genesisPath, 'utf8')) };
+    }).find(({ genesis }) => getGenesisBridgeAddress(genesis)?.toLowerCase() === bridgeAddress.toLowerCase());
+    if (selected !== undefined) {
+        return selected;
+    }
+
+    const genesisPath = path.join(__dirname, 'genesis-base.json');
+    if (!fs.existsSync(genesisPath)) {
+        throw new Error(
+            `selectGenesisBase: no public genesis base (${PUBLIC_GENESIS_BASES.join(', ')}) matches the bridge ${bridgeAddress} and ${genesisPath} does not exist`,
+        );
+    }
+    return { name: 'genesis-base.json', path: genesisPath, genesis: JSON.parse(fs.readFileSync(genesisPath, 'utf8')) };
+}
 
 /**
  * Format legacy genesis file to geth format

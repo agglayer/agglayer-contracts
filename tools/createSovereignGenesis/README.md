@@ -24,7 +24,7 @@ Fill `.env` with your `INFURA_PROJECT_ID` and `ETHERSCAN_API_KEY`
 cp ./tools/createSovereignGenesis/create-genesis-sovereign-params.json.example ./tools/createSovereignGenesis/create-genesis-sovereign-params.json
 ```
 
-- Copy genesis base file:
+- Genesis base: selected automatically for mainnet and Cardona (the public genesis bases in `./tools/createSovereignGenesis/genesis-base/`), from the on-chain bridge address of `rollupManagerAddress`. For any other network, copy the genesis base file:
 ```
 cp ./tools/createSovereignGenesis/genesis-base.json.example ./tools/createSovereignGenesis/genesis-base.json
 ```
