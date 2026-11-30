@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { computeGenesisStateRoot, EMPTY_TRIE_ROOT, initializeTimelockStorage } from '../../src/genesis/genesis-helpers';
-import { GENESIS_CONTRACT_NAMES } from '../../src/constants';
+import { SUPPORT_TIMELOCK } from '../../src/constants';
 import { formatGenesis } from '../../tools/createSovereignGenesis/helpers';
 import { addSAFEBytecode } from '../../tools/createSovereignGenesis/helpers-safe';
 
@@ -16,9 +16,7 @@ describe('Genesis state root util', () => {
                 'utf8',
             ),
         );
-        const timelock = genesis.genesis.find(
-            (obj: any) => obj.contractName === GENESIS_CONTRACT_NAMES.POLYGON_TIMELOCK,
-        );
+        const timelock = genesis.genesis.find((obj: any) => SUPPORT_TIMELOCK.includes(obj.contractName));
         timelock.storage = initializeTimelockStorage(
             864000,
             '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',

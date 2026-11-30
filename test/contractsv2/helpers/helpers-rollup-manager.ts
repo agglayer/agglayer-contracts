@@ -26,7 +26,7 @@ export async function deployRollupManagerV12(constructorArgs: any[]) {
 }
 
 /**
- * Upgrades an AgglayerManager proxy to the current AgglayerManagerMock implementation and calls `initialize`
+ * Upgrades an AgglayerManager proxy to the current AgglayerManagerMock implementation (no initializer: AgglayerManager v2.0.0 has none)
  * @param proxyAddress AgglayerManager proxy address
  * @param constructorArgs [globalExitRootManager, pol, bridge, aggLayerGateway]
  */
@@ -36,7 +36,6 @@ export async function upgradeToCurrentRollupManager(proxyAddress: any, construct
         constructorArgs,
         unsafeAllow: UNSAFE_ALLOW,
         unsafeAllowRenames: false,
-        call: { fn: 'initialize', args: [] },
     })) as unknown as AgglayerManagerMock;
     expect(await rollupManager.ROLLUP_MANAGER_VERSION()).to.be.equal('v2.0.0');
     return rollupManager;

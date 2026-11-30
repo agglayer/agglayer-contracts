@@ -368,11 +368,6 @@ contract AgglayerManager is
     );
 
     /**
-     * @dev Emitted when rollup manager is upgraded
-     */
-    event UpdateRollupManagerVersion(string rollupManagerVersion);
-
-    /**
      * @notice Emitted when a ALGateway or Pessimistic chain verifies a pessimistic proof
      * @param rollupID Rollup ID
      * @param prevPessimisticRoot Previous pessimistic root
@@ -445,13 +440,6 @@ contract AgglayerManager is
 
         // Disable initializers on the implementation following the best practices
         _disableInitializers();
-    }
-
-    /**
-     * Initializer function to set new rollup manager version
-     */
-    function initialize() external virtual reinitializer(6) {
-        emit UpdateRollupManagerVersion(ROLLUP_MANAGER_VERSION);
     }
 
     ///////////////////////////////////////

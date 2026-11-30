@@ -1,5 +1,14 @@
 import * as ethers from 'ethers';
-import { TIMELOCK, STORAGE_ONE_VALUE } from '../constants';
+import { TIMELOCK, STORAGE_ONE_VALUE, SUPPORT_TIMELOCK } from '../constants';
+
+/**
+ * Address of the L2 timelock in a genesis output `genesisSCNames` map, supporting every timelock contract name
+ * @param {Record<string, string>} genesisSCNames - Contract name => address
+ * @returns {string | undefined} - Timelock address, undefined if not found
+ */
+export function getTimelockAddress(genesisSCNames: Record<string, string> | undefined): string | undefined {
+    return SUPPORT_TIMELOCK.map((name) => genesisSCNames?.[name]).find((address) => address !== undefined);
+}
 
 /**
  * Storage slot of `account` in the timelock `_roles[role].members` mapping

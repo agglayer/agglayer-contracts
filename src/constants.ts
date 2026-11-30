@@ -96,7 +96,7 @@ export const GENESIS_CONTRACT_NAMES = {
     GER_L2_IMPLEMENTATION: 'LegacyAgglayerGERL2 implementation',
     GER_L2_PROXY: 'LegacyAgglayerGERL2 proxy',
     PROXY_ADMIN: 'ProxyAdmin',
-    POLYGON_TIMELOCK: 'PolygonZkEVMTimelock',
+    TIMELOCK: 'TimelockController',
     POLYGON_DEPLOYER: 'PolygonZkEVMDeployer',
     BRIDGE_LIB: `BridgeLib`,
     AGG_ORACLE_PROXY: 'AggOracleCommittee proxy',
@@ -146,4 +146,10 @@ export const SUPPORT_BRIDGE_PROXY = [
     'PolygonZkEVMBridgeV2 proxy', // https://github.com/agglayer/agglayer-contracts/blob/v11.0.0-rc.3/deployment/v2/1_createGenesis.ts#L333
     // https://github.com/agglayer/agglayer-contracts/blob/v12.1.0/deployment/v2/1_createGenesis.ts#L349
     GENESIS_CONTRACT_NAMES.BRIDGE_V2_PROXY,
+];
+
+// L2 Timelock
+export const SUPPORT_TIMELOCK = [
+    'PolygonZkEVMTimelock', // https://github.com/agglayer/agglayer-contracts/blob/v12.1.0/deployment/v2/1_createGenesis.ts#L438
+    GENESIS_CONTRACT_NAMES.TIMELOCK,
 ];
