@@ -15,9 +15,18 @@ export const GENESIS_DEPLOYER = ethers.getAddress(
     ethers.dataSlice(ethers.id('createSovereignGenesisAnvil.deployer'), 12),
 );
 
-/// Arachnid deterministic deployment proxy, predeployed by Anvil. Not part of the generated genesis (the Safe contracts
-/// helper adds it, with its canonical state)
-const ANVIL_PREDEPLOYS = ['0x4e59b44847b379578588920ca78fbf26c0b4956c'];
+/// Accounts Anvil creates or updates on its own, which are not part of the generated genesis (like in createSovereignGenesis):
+/// - Arachnid deterministic deployment proxy (the Safe contracts helper adds it, with its canonical state)
+/// - system contracts, depending on the Anvil version and hardfork: EIP-4788 beacon roots, EIP-2935 block hashes,
+///   EIP-7002 withdrawals, EIP-7251 consolidations
+/// Any other account present when Anvil starts is ignored too
+const ANVIL_ACCOUNTS = [
+    '0x4e59b44847b379578588920ca78fbf26c0b4956c',
+    '0x000f3df6d732807ef1319fb7b8bb8522d0beac02',
+    '0x0000f90827f1c53a10cb7a02335b175320002935',
+    '0x00000961ef480eb55e80d19ad83579a64c007002',
+    '0x0000bbddc7ce488642fb579f8b00f3a590007251',
+];
 
 const ERC1967_IMPLEMENTATION_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 const ERC1967_ADMIN_SLOT = '0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103';
@@ -200,6 +209,7 @@ async function deployGenesis(provider: JsonRpcProvider, params: GenesisAnvilPara
     for (const address of [bridgeAddress, gerAddress]) {
         expect(await provider.getCode(address)).to.equal('0x');
     }
+    const initialAccounts = Object.keys(await dumpAccounts(provider));
 
     await provider.send('anvil_impersonateAccount', [GENESIS_DEPLOYER]);
     await provider.send('anvil_setBalance', [GENESIS_DEPLOYER, ethers.toQuantity(ethers.parseEther('1000'))]);
@@ -334,9 +344,14 @@ async function deployGenesis(provider: JsonRpcProvider, params: GenesisAnvilPara
     // the block coinbase may collect the transaction tips, depending on the Anvil version: it is not part of the genesis
     const coinbase = (await provider.getBlock('latest'))?.miner ?? ethers.ZeroAddress;
     const ignored = new Set(
-        [GENESIS_DEPLOYER, temporaryBridgeProxy.target, temporaryGerProxy.target, coinbase, ...ANVIL_PREDEPLOYS].map(
-            (a) => a.toLowerCase(),
-        ),
+        [
+            GENESIS_DEPLOYER,
+            temporaryBridgeProxy.target,
+            temporaryGerProxy.target,
+            coinbase,
+            ...ANVIL_ACCOUNTS,
+            ...initialAccounts,
+        ].map((a) => a.toLowerCase()),
     );
     const preMinted = new Map(preMintAccounts.map(({ address }, i) => [address.toLowerCase(), `preMintAccount_${i}`]));
 
