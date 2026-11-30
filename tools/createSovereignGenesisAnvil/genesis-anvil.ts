@@ -331,9 +331,11 @@ async function deployGenesis(provider: JsonRpcProvider, params: GenesisAnvilPara
     /// /////////////////////////
     const accounts = await dumpAccounts(provider);
     const byAddress = Object.fromEntries(Object.entries(names).map(([name, address]) => [address.toLowerCase(), name]));
+    // the block coinbase may collect the transaction tips, depending on the Anvil version: it is not part of the genesis
+    const coinbase = (await provider.getBlock('latest'))?.miner ?? ethers.ZeroAddress;
     const ignored = new Set(
-        [GENESIS_DEPLOYER, temporaryBridgeProxy.target, temporaryGerProxy.target, ...ANVIL_PREDEPLOYS].map((a) =>
-            a.toLowerCase(),
+        [GENESIS_DEPLOYER, temporaryBridgeProxy.target, temporaryGerProxy.target, coinbase, ...ANVIL_PREDEPLOYS].map(
+            (a) => a.toLowerCase(),
         ),
     );
     const preMinted = new Map(preMintAccounts.map(({ address }, i) => [address.toLowerCase(), `preMintAccount_${i}`]));
