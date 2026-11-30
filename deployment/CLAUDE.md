@@ -53,7 +53,6 @@ Both live in `deployment/v2/` (copy from `.example` files):
 npm run deploy:v2:localhost             # Local Hardhat node
 npm run deploy:v2:sepolia               # Sepolia testnet
 npm run deploy:testnet:v2:sepolia       # Sepolia with auto POL token deployment
-npm run verify:v2:sepolia               # Verify on Etherscan
 ```
 
 Mainnet uses similar scripts but with explicit steps (see package.json).

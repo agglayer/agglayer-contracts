@@ -31,14 +31,13 @@ Note that this operation will change all the deterministic address deployed.
 
 ```
 npm run deploy:v2:sepolia
-npm run verify:v2:sepolia
 ```
 
 To deploy on testnet is necessary a token MATIC contract, therefore, there's another script that previously to the actual deployment, deploys a matic contracts and adds it automatically to the `deploy_parameters.json`
 
-To deploy on testnet use:`deploy:testnet:ZkEVM:${network}`
+To deploy on testnet use:`deploy:testnet:v2:${network}`
 
-In other cases use fulfill `maticTokenAddress` in the `deploy_parameters.json` and run `deploy:ZkEVM:${network}`
+In other cases use fulfill `maticTokenAddress` in the `deploy_parameters.json` and run `deploy:v2:${network}`
 
 ```
 npm run deploy:testnet:v2:sepolia
