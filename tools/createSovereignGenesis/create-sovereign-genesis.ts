@@ -15,12 +15,11 @@ import '../../deployment/helpers/utils';
 import { initializeTimelockStorage } from '../../src/genesis/genesis-helpers';
 import { checkParams, getGitInfo } from '../../src/utils';
 import { logger } from '../../src/logger';
-import { formatGenesis } from './helpers';
+import { formatGenesis, selectGenesisBase } from './helpers';
 import { addSAFEBytecode } from './helpers-safe';
 import { checkBridgeAddress } from '../utils';
 import { GENESIS_CONTRACT_NAMES, POLYGON_MULTISIG, SUPPORT_TIMELOCK } from '../../src/constants';
 // read files
-import genesisBase from './genesis-base.json';
 import createGenesisSovereignParams from './create-genesis-sovereign-params.json';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -185,6 +184,18 @@ async function main() {
         process.exit(1);
     }
 
+    // Load Rollup manager
+    const PolygonRollupManagerFactory = await ethers.getContractFactory('AgglayerManager');
+    const rollupManagerContract = PolygonRollupManagerFactory.attach(
+        createGenesisSovereignParams.rollupManagerAddress,
+    ) as AgglayerManager;
+    const bridgeContractAddress = await rollupManagerContract.bridgeAddress();
+
+    // select genesis base: the public one (mainnet, cardona) matching the on-chain bridge, otherwise ./genesis-base.json
+    const selectedGenesisBase = selectGenesisBase(bridgeContractAddress);
+    const genesisBase = selectedGenesisBase.genesis as any;
+    logger.info(`Genesis base: ${selectedGenesisBase.name} (${selectedGenesisBase.path})`);
+
     // nobody could ever propose an L2 upgrade: upgrades locked forever
     const genesisBaseTimelock = genesisBase.genesis.find((obj: any) => SUPPORT_TIMELOCK.includes(obj.contractName));
     const adminAddressLower = createGenesisSovereignParams.timelockParameters.adminAddress.toLowerCase();
@@ -200,12 +211,6 @@ async function main() {
     ///    CHECK SC PARAMS & ON-CHAIN DATA    ///
     /// //////////////////////////////////////////
     logger.info('Check SovereignBridge requirements for its correct initialization');
-
-    // Load Rollup manager
-    const PolygonRollupManagerFactory = await ethers.getContractFactory('AgglayerManager');
-    const rollupManagerContract = PolygonRollupManagerFactory.attach(
-        createGenesisSovereignParams.rollupManagerAddress,
-    ) as AgglayerManager;
 
     // Checks like in bridge contract
     if (
@@ -239,7 +244,6 @@ async function main() {
 
     // Get bridge instance
     const bridgeFactory = await ethers.getContractFactory('AgglayerBridge');
-    const bridgeContractAddress = await rollupManagerContract.bridgeAddress();
     const rollupBridgeContract = bridgeFactory.attach(bridgeContractAddress) as AgglayerBridge;
 
     // check bridge address is the same in genesisBase and on-chain
