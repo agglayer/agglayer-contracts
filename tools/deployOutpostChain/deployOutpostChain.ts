@@ -7,7 +7,7 @@
  * No CREATE3 is used, making the deployment process much simpler and straightforward.
  */
 
-import { ethers, upgrades } from 'hardhat';
+import { ethers, upgrades, network } from 'hardhat';
 import path from 'path';
 import fs from 'fs';
 import dotenv from 'dotenv';
@@ -15,16 +15,33 @@ import { getDeployerFromParameters, getProviderAdjustingMultiplierGas, checkPara
 import { logger } from '../../src/logger';
 import { verifyContractEtherscan } from '../../upgrade/utils';
 
-import deployParameters from './deploy_parameters.json';
-
 // Load .env file
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+// Deployment parameters: read from deploy_parameters.json, or passed to main() (e.g. by the tests)
+let deployParameters: any;
+
+// On local networks (hardhat, localhost) blocks are only mined on demand and there is nothing to verify on Etherscan,
+// so the deployment neither waits for extra confirmations nor tries the Etherscan verification
+const isLocalNetwork = () => ['hardhat', 'localhost'].includes(network.name);
+const confirmations = () => (isLocalNetwork() ? 1 : 5);
+
+async function verifyOnEtherscan(...args: Parameters<typeof verifyContractEtherscan>) {
+    if (isLocalNetwork()) {
+        return;
+    }
+    await verifyContractEtherscan(...args);
+}
+
 /**
  * Main deployment function
+ * @param params deployment parameters, read from deploy_parameters.json when not provided
+ * @returns the deployment output and the path where it has been saved
  */
-async function main() {
+async function main(params?: any): Promise<{ output: any; outputPath: string }> {
     logger.info('🚀 Starting Outpost Chain deployment...');
+
+    deployParameters = params ?? JSON.parse(fs.readFileSync(path.join(__dirname, 'deploy_parameters.json'), 'utf8'));
 
     // Step 0: Validate parameters
     validateDeploymentParameters();
@@ -153,6 +170,8 @@ async function main() {
     } else {
         logger.info('\n🎉 Deployment completed successfully with all verifications passed!');
     }
+
+    return { output: finalOutput, outputPath };
 }
 
 /**
@@ -286,12 +305,12 @@ async function deployProxyAdmin(timelockAddress: string, deployer: any): Promise
     const proxyAdmin = await ProxyAdminFactory.deploy(timelockAddress);
     const deployTx = proxyAdmin.deploymentTransaction();
     // Wait for 5 confirmations for correct etherscan verification
-    await deployTx?.wait(5);
+    await deployTx?.wait(confirmations());
 
     logger.info(`✅ ProxyAdmin deployed with Timelock as owner: ${proxyAdmin.target}`);
 
     // Verify ProxyAdmin on Etherscan
-    await verifyContractEtherscan(
+    await verifyOnEtherscan(
         proxyAdmin.target as string,
         [timelockAddress], // Constructor argument: initial owner
         5, // 5 seconds wait time
@@ -318,12 +337,12 @@ async function deployTimelock(deployer: any): Promise<any> {
     );
     const deployTx = timelock.deploymentTransaction();
     // Wait for 5 confirmations for correct etherscan verification
-    await deployTx?.wait(5);
+    await deployTx?.wait(confirmations());
 
     logger.info(`✅ TimelockController (OpenZeppelin) deployed: ${timelock.target}`);
 
     // Verify TimelockController on Etherscan
-    await verifyContractEtherscan(
+    await verifyOnEtherscan(
         timelock.target as string,
         [
             deployParameters.timelock.timelockDelay.toString(),
@@ -375,11 +394,11 @@ async function deployBridgeL2SovereignChain(
     const bridgeImplementation = await BridgeFactory.deploy();
     const deployTx = bridgeImplementation.deploymentTransaction();
     // Wait for 5 confirmations for correct etherscan verification
-    await deployTx?.wait(5);
+    await deployTx?.wait(confirmations());
     logger.info(`✅ AgglayerBridgeL2 implementation deployed: ${bridgeImplementation.target}`);
 
     // Verify Bridge implementation on Etherscan
-    await verifyContractEtherscan(
+    await verifyOnEtherscan(
         bridgeImplementation.target as string,
         [], // No constructor arguments
         5, // 5 seconds wait time
@@ -392,7 +411,7 @@ async function deployBridgeL2SovereignChain(
         throw new Error(`AgglayerBridgeL2Module not found at expected address ${bridgeL2Module}`);
     }
     logger.info(`✅ AgglayerBridgeL2Module deployed: ${bridgeL2Module}`);
-    await verifyContractEtherscan(bridgeL2Module, [], 5);
+    await verifyOnEtherscan(bridgeL2Module, [], 5);
 
     // Step 2: Deploy TransparentUpgradeableProxy with centralized ProxyAdmin
     logger.info('📍 Step 2: Deploying Bridge proxy with centralized ProxyAdmin...');
@@ -436,11 +455,11 @@ async function deployBridgeL2SovereignChain(
     );
     const deployProxyTx = bridgeProxy.deploymentTransaction();
     // Wait for 5 confirmations for correct etherscan verification
-    await deployProxyTx?.wait(5);
+    await deployProxyTx?.wait(confirmations());
     logger.info(`✅ Bridge proxy deployed: ${bridgeProxy.target}`);
 
     // Verify Bridge proxy on Etherscan
-    await verifyContractEtherscan(
+    await verifyOnEtherscan(
         bridgeProxy.target as string,
         [
             bridgeImplementation.target, // Implementation address
@@ -478,7 +497,7 @@ async function deployBridgeL2SovereignChain(
         deployParameters.bridge.emergencyBridgeUnpauser,
         timelockAddress, // proxiedTokensManager set to timelock address (governance)
     );
-    await initializeTx?.wait(5);
+    await initializeTx?.wait(confirmations());
     const wrappedTokenBridgeImplementation = await bridge.getWrappedTokenBridgeImplementation();
     const bridgeLib = await bridge.bridgeLib();
     const WETH = await bridge.WETHToken();
@@ -518,11 +537,11 @@ async function deployGlobalExitRootManagerL2SovereignChain(
     const gerImplementation = await GERManagerFactory.deploy(bridgeProxyAddress); // Constructor argument
     const deployTx = gerImplementation.deploymentTransaction();
     // Wait for 5 confirmations for correct etherscan verification
-    await deployTx?.wait(5);
+    await deployTx?.wait(confirmations());
     logger.info(`✅ AgglayerGERL2 implementation deployed: ${gerImplementation.target}`);
 
     // Verify GER Manager implementation on Etherscan
-    await verifyContractEtherscan(
+    await verifyOnEtherscan(
         gerImplementation.target as string,
         [bridgeProxyAddress], // Constructor argument: bridge address
         5, // 5 seconds wait time
@@ -549,11 +568,11 @@ async function deployGlobalExitRootManagerL2SovereignChain(
     );
     const deployProxyTx = gerProxy.deploymentTransaction();
     // Wait for 5 confirmations for correct etherscan verification
-    await deployProxyTx?.wait(5);
+    await deployProxyTx?.wait(confirmations());
     logger.info(`✅ GER Manager proxy deployed with atomic initialization: ${gerProxy.target}`);
 
     // Verify GER Manager proxy on Etherscan
-    await verifyContractEtherscan(
+    await verifyOnEtherscan(
         gerProxy.target as string,
         [
             gerImplementation.target, // Implementation address
@@ -597,11 +616,11 @@ async function deployAggOracleCommittee(
     const aggOracleImplementation = await AggOracleCommitteeFactory.deploy(gerManagerAddress);
     const deployTx = aggOracleImplementation.deploymentTransaction();
     // Wait for 5 confirmations for correct etherscan verification
-    await deployTx?.wait(5);
+    await deployTx?.wait(confirmations());
     logger.info(`✅ AggOracleCommittee implementation deployed: ${aggOracleImplementation.target}`);
 
     // Verify AggOracleCommittee implementation on Etherscan
-    await verifyContractEtherscan(
+    await verifyOnEtherscan(
         aggOracleImplementation.target as string,
         [gerManagerAddress], // Constructor argument: GER Manager address
         5, // 5 seconds wait time
@@ -631,11 +650,11 @@ async function deployAggOracleCommittee(
     );
     const deployProxyTx = aggOracleProxy.deploymentTransaction();
     // Wait for 5 confirmations for correct etherscan verification
-    await deployProxyTx?.wait(5);
+    await deployProxyTx?.wait(confirmations());
     logger.info(`✅ AggOracleCommittee proxy deployed and initialized: ${aggOracleProxy.target}`);
 
     // Verify AggOracleCommittee proxy on Etherscan
-    await verifyContractEtherscan(
+    await verifyOnEtherscan(
         aggOracleProxy.target as string,
         [
             aggOracleImplementation.target, // Implementation address

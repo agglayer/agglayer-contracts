@@ -75,6 +75,7 @@
         "test": "npx hardhat test test/index.test.js test/contractsv2/*ts test/contractsv2/claimCompressor/*.ts test/contractsv2/real-prover-sp1/*.ts test/src/*.ts",
         "test:bridge-upgrade": "npx hardhat test test/contractsv2/BridgeStorageCompatibility.test.ts test/contractsv2/AgglayerBridgeCompatibility.test.ts test/contractsv2/AgglayerBridgeL2Compatibility.test.ts test/contractsv2/BridgeUpgradeTooling.test.ts",
         "test:bridge-fork": "npx hardhat test test/upgrade/BridgeForkUpgrade.test.ts",
+        "test:deploy-outpost": "npx hardhat test tools/deployOutpostChain/deployOutpostChain.test.ts",
         "fork:upgrade-l2-bridge": "npx hardhat run upgrade/upgradeSovereignBridge-v1.2.0/forkAndUpgrade.ts --network hardhat",
         "docgen": "forge doc --out docs/contracts",
         "prepare:testnet:ZkEVM:localhost": "npx hardhat run deployment/testnet/prepareTestnet.ts --network localhost",
