@@ -137,13 +137,17 @@ describe('UpgradeAggchains', () => {
         })) as unknown as AggchainFEP;
 
         // Now call initializeFromECDSAMultisig from aggchain manager (admin after the ECDSA migration)
-        await upgradedFEP.connect(admin).initializeFromECDSAMultisig(
-            initParams,
-            false, // useDefaultVkeys
-            ethers.id('test_vkey'),
-            '0x00010001', // aggchainVKeySelector
-            { gasPrice: 0 },
-        );
+        await expect(
+            upgradedFEP.connect(admin).initializeFromECDSAMultisig(
+                initParams,
+                false, // useDefaultVkeys
+                ethers.id('test_vkey'),
+                '0x00010001', // aggchainVKeySelector
+                { gasPrice: 0 },
+            ),
+        )
+            .to.emit(upgradedFEP, 'AddAggchainVKey')
+            .withArgs('0x00010001', ethers.id('test_vkey'));
 
         // Verify that base state is preserved
         expect(await upgradedFEP.admin()).to.equal(admin.address);

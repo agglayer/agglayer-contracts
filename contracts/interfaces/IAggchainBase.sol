@@ -10,7 +10,7 @@ import "./IAggchainSigners.sol";
  */
 interface IAggchainBaseEvents {
     /**
-     * @notice Emitted when the admin adds an aggchain verification key.
+     * @notice Emitted when the admin adds an aggchain verification key, and on initialization when an initial owned aggchain verification key is set.
      * @param selector The selector of the verification key to add.
      * @param newAggchainVKey The new aggchain verification key.
      */

@@ -245,6 +245,13 @@ abstract contract AggchainBase is
         useDefaultSigners = _useDefaultSigners;
         // set the initial aggchain keys
         ownedAggchainVKeys[_initAggchainVKeySelector] = _initOwnedAggchainVKey;
+        // emit the initial owned aggchain key, as addOwnedAggchainVKey does
+        if (_initOwnedAggchainVKey != bytes32(0)) {
+            emit AddAggchainVKey(
+                _initAggchainVKeySelector,
+                _initOwnedAggchainVKey
+            );
+        }
     }
 
     /**

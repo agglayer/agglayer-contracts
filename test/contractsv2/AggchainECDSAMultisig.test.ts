@@ -74,18 +74,20 @@ describe('AggchainECDSAMultisig', () => {
             .connect(rollupManagerSigner)
             .initAggchainManager(aggchainManager.address, { gasPrice: 0 });
 
-        // Initialize with new signature (explicit parameters)
-        await aggchainECDSAMultisigContract.connect(aggchainManager).initialize(
-            admin.address,
-            trustedSequencer.address,
-            gasTokenAddress,
-            urlSequencer,
-            networkName,
-            false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
-            { gasPrice: 0 },
-        );
+        // Initialize with new signature (explicit parameters): no owned aggchain vkey, so no AddAggchainVKey event
+        await expect(
+            aggchainECDSAMultisigContract.connect(aggchainManager).initialize(
+                admin.address,
+                trustedSequencer.address,
+                gasTokenAddress,
+                urlSequencer,
+                networkName,
+                false, // useDefaultSigners
+                [], // No signers to add initially
+                0, // Threshold of 0 initially
+                { gasPrice: 0 },
+            ),
+        ).to.not.emit(aggchainECDSAMultisigContract, 'AddAggchainVKey');
 
         // Re-initialize should revert because already initialized
         await expect(

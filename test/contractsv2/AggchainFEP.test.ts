@@ -216,21 +216,26 @@ describe('AggchainFEP', () => {
         // Initialize parameters will be passed directly to the contract
         // No need to encode them anymore
 
-        await aggchainFEPContract.connect(aggchainManager).initialize(
-            initParams,
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
-            useDefaultVkeys,
-            useDefaultSigners,
-            newAggchainVKey,
-            aggchainVKeySelector,
-            admin.address,
-            trustedSequencer.address,
-            gasTokenAddress,
-            urlSequencer,
-            networkName,
-            { gasPrice: 0 },
-        );
+        // the initial owned aggchain vkey is emitted
+        await expect(
+            aggchainFEPContract.connect(aggchainManager).initialize(
+                initParams,
+                [], // No signers to add initially
+                0, // Threshold of 0 initially
+                useDefaultVkeys,
+                useDefaultSigners,
+                newAggchainVKey,
+                aggchainVKeySelector,
+                admin.address,
+                trustedSequencer.address,
+                gasTokenAddress,
+                urlSequencer,
+                networkName,
+                { gasPrice: 0 },
+            ),
+        )
+            .to.emit(aggchainFEPContract, 'AddAggchainVKey')
+            .withArgs(aggchainVKeySelector, newAggchainVKey);
 
         // Check initialized selector
         expect(
@@ -1108,6 +1113,54 @@ describe('AggchainFEP', () => {
                 { gasPrice: 0 },
             ),
         ).to.be.revertedWithCustomError(freshFEPContract, 'InvalidInitializer');
+    });
+
+    it('should not emit AddAggchainVKey when initialized with default vkeys', async () => {
+        const aggchainFEPFactory = await ethers.getContractFactory('AggchainFEP');
+        const defaultVKeysFEPContract = await upgrades.deployProxy(aggchainFEPFactory, [], {
+            initializer: false,
+            constructorArgs: [
+                gerManagerAddress,
+                polTokenAddress,
+                bridgeAddress,
+                rollupManagerAddress,
+                agglayerGatewayAddress,
+            ],
+            unsafeAllow: ['constructor', 'state-variable-immutable', 'missing-initializer-call'],
+        });
+        await defaultVKeysFEPContract.waitForDeployment();
+
+        await defaultVKeysFEPContract
+            .connect(rollupManagerSigner)
+            .initAggchainManager(aggchainManager.address, { gasPrice: 0 });
+
+        await expect(
+            defaultVKeysFEPContract.connect(aggchainManager).initialize(
+                {
+                    l2BlockTime: 2,
+                    rollupConfigHash: ethers.id('test_rollup_hash'),
+                    startingOutputRoot: ethers.id('startingOutputRoot'),
+                    startingBlockNumber: 100,
+                    startingTimestamp: 0,
+                    submissionInterval: 300,
+                    optimisticModeManager: optModeManager.address,
+                    aggregationVkey: ethers.id('test_agg_vkey'),
+                    rangeVkeyCommitment: ethers.id('test_range_vkey'),
+                },
+                [], // signers
+                0, // threshold
+                true, // useDefaultVkeys
+                false, // useDefaultSigners
+                ethers.ZeroHash, // no owned vkey
+                '0x00000000', // no selector
+                admin.address,
+                trustedSequencer.address,
+                gasTokenAddress,
+                urlSequencer,
+                networkName,
+                { gasPrice: 0 },
+            ),
+        ).to.not.emit(defaultVKeysFEPContract, 'AddAggchainVKey');
     });
 
     it('should test initialize edge cases and error conditions', async () => {
