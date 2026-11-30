@@ -35,3 +35,5 @@ jobs:
               run: npm ci
             - name: test
               run: npm run test
+            - name: test deploy outpost chain
+              run: npm run test:deploy-outpost

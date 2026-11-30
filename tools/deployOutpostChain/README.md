@@ -301,6 +301,12 @@ The OP stack's own custom gas token (CGT) settings configure the OP native bridg
 npx hardhat run tools/deployOutpostChain/deployOutpostChain.ts --network <your_network>
 ```
 
+The deployment is tested on the Hardhat network (also run in CI), with and without the AggOracleCommittee:
+
+```bash
+npm run test:deploy-outpost
+```
+
 ### Expected Output
 
 **Console Logs:**
