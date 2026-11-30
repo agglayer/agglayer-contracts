@@ -54,7 +54,6 @@ const mainnetInitialZkEVMDeployerOwner = '0x4c1665d6651ecEfa59B9B3041951608468b1
 const mainnetMinDelayTimelock = 864000;
 
 const globalExitRootL2Address = '0xa40d5f56745a118d0906a34e69aec8c0db1cb8fa';
-const zkevmAddressL2 = ethers.ZeroAddress;
 
 async function main() {
     // Constant variables
@@ -278,13 +277,16 @@ async function main() {
     );
     expect(await upgrades.erc1967.getAdminAddress(proxyBridgeAddress as string)).to.be.equal(proxyAdminAddress);
 
-    const timelockContractFactory = await ethers.getContractFactory('PolygonZkEVMTimelock', deployer);
+    // Plain OZ v4 TimelockController: there is no AgglayerManager on L2, so the emergency delay override is not needed
+    const timelockContractFactory = await ethers.getContractFactory(
+        '@openzeppelin/contracts4/governance/TimelockController.sol:TimelockController',
+        deployer,
+    );
     const timelockContract = await timelockContractFactory.deploy(
         minDelayTimelock,
         [timelockAdminAddress],
         [timelockAdminAddress],
         timelockAdminAddress,
-        zkevmAddressL2,
     );
     await timelockContract.waitForDeployment();
     if (isMainnet === false) {
@@ -426,7 +428,7 @@ async function main() {
     }
 
     genesis.push({
-        contractName: GENESIS_CONTRACT_NAMES.POLYGON_TIMELOCK,
+        contractName: GENESIS_CONTRACT_NAMES.TIMELOCK,
         balance: '0',
         nonce: timelockInfo.nonce.toString(),
         address: finalTimelockContractAddress,

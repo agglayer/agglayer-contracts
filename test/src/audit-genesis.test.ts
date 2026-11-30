@@ -5,8 +5,12 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { ChildProcess, spawn, spawnSync } from 'child_process';
-import { getTimelockRoleMemberSlot, initializeTimelockStorage } from '../../src/genesis/genesis-helpers';
-import { GENESIS_CONTRACT_NAMES, POLYGON_MULTISIG, TIMELOCK } from '../../src/constants';
+import {
+    getTimelockAddress,
+    getTimelockRoleMemberSlot,
+    initializeTimelockStorage,
+} from '../../src/genesis/genesis-helpers';
+import { GENESIS_CONTRACT_NAMES, POLYGON_MULTISIG, SUPPORT_TIMELOCK, TIMELOCK } from '../../src/constants';
 import { formatGenesis } from '../../tools/createSovereignGenesis/helpers';
 import { addSAFEBytecode } from '../../tools/createSovereignGenesis/helpers-safe';
 
@@ -72,9 +76,7 @@ describe('Tool auditGenesis', function () {
         const chainId = nextChainId;
         nextChainId += 1;
         let genesis = JSON.parse(fs.readFileSync(GENESIS_BASE, 'utf8'));
-        const timelock = genesis.genesis.find(
-            (obj: any) => obj.contractName === GENESIS_CONTRACT_NAMES.POLYGON_TIMELOCK,
-        );
+        const timelock = genesis.genesis.find((obj: any) => SUPPORT_TIMELOCK.includes(obj.contractName));
         timelock.storage = initializeTimelockStorage(MIN_DELAY, adminAddress, timelock.address);
         genesis = addSAFEBytecode(genesis);
 
@@ -303,9 +305,7 @@ describe('Tool auditGenesis', function () {
         expect(resZero.fails.join('\n')).to.include('adminAddress is the zero address');
 
         const base = JSON.parse(fs.readFileSync(GENESIS_BASE, 'utf8'));
-        const timelockAddress = base.genesis.find(
-            (obj: any) => obj.contractName === GENESIS_CONTRACT_NAMES.POLYGON_TIMELOCK,
-        ).address;
+        const timelockAddress = base.genesis.find((obj: any) => SUPPORT_TIMELOCK.includes(obj.contractName)).address;
         const self = buildGenesis('timelock-self', timelockAddress);
         const resSelf = runAudit(await startL2(self), self);
         expect(resSelf.code).to.equal(1);
@@ -340,7 +340,7 @@ describe('Tool auditGenesis', function () {
         const admin = ethers.Wallet.createRandom().address;
         const intruder = SENDER;
         const files = buildGenesis('extra-role', admin, (alloc, genesisSCNames) => {
-            const timelock = genesisSCNames[GENESIS_CONTRACT_NAMES.POLYGON_TIMELOCK];
+            const timelock = getTimelockAddress(genesisSCNames) as string;
             alloc[timelock].storage[getTimelockRoleMemberSlot(TIMELOCK.ROLES.PROPOSER_ROLE, intruder)] = ethers.toBeHex(
                 1,
                 32,

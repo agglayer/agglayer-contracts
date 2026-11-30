@@ -10,6 +10,7 @@ import {
     SUPPORT_BRIDGE_IMPLEMENTATION,
     SUPPORT_BRIDGE_PROXY,
     SUPPORT_TOKEN_WRAPPED_IMPLEMENTATION,
+    SUPPORT_TIMELOCK,
 } from '../../../src/constants';
 import { padTo32Bytes, padTo20Bytes } from './deployment-utils';
 import { checkParams } from '../../../src/utils';
@@ -776,7 +777,7 @@ async function updateVanillaGenesis(genesis, chainID, initializeParams) {
 
     // Base genesis checks
     const polygonTimelockObj = genesis.genesis.find(function (obj) {
-        return obj.contractName === GENESIS_CONTRACT_NAMES.POLYGON_TIMELOCK;
+        return SUPPORT_TIMELOCK.includes(obj.contractName);
     });
     // Check polygonTimelock is the owner of ProxyAdmin
     expect(proxyAdminObject.storage['0x0000000000000000000000000000000000000000000000000000000000000000']).to.include(

@@ -285,7 +285,7 @@ describe('Polygon Rollup manager upgraded', () => {
             },
         });
 
-        // upgrade v12 to current: StateTransition rollups can no longer sequence nor verify batches
+        // upgrade v12 to current (no initializer): StateTransition rollups can no longer sequence nor verify batches
         await upgrades.upgradeProxy(polygonZkEVMContract.target, PolygonRollupManagerFactoryCurrent, {
             constructorArgs: [
                 polygonZkEVMGlobalExitRoot.target,
@@ -297,9 +297,6 @@ describe('Polygon Rollup manager upgraded', () => {
             unsafeAllowRenames: true,
             unsafeAllowCustomTypes: true,
             unsafeSkipStorageCheck: true,
-            call: {
-                fn: 'initialize',
-            },
         });
     });
 

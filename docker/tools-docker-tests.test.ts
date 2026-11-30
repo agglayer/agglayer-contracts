@@ -4,8 +4,12 @@ import fs from 'fs';
 import path from 'path';
 import shelljs from 'shelljs';
 import { AGGCHAIN_CONTRACT_NAMES } from '../src/utils-common-aggchain';
-import { GENESIS_CONTRACT_NAMES, POLYGON_MULTISIG, TIMELOCK } from '../src/constants';
-import { getTimelockRoleMemberSlot, initializeTimelockStorage } from '../src/genesis/genesis-helpers';
+import { POLYGON_MULTISIG, TIMELOCK } from '../src/constants';
+import {
+    getTimelockAddress,
+    getTimelockRoleMemberSlot,
+    initializeTimelockStorage,
+} from '../src/genesis/genesis-helpers';
 import safeContracts from '../tools/createSovereignGenesis/safe-contracts.json';
 
 import { AgglayerManager, AggchainFEP, AggchainECDSAMultisig, AgglayerGateway } from '../typechain-types';
@@ -319,7 +323,7 @@ describe('Tooling docker build tests Contract', () => {
 
             // Timelock storage
             const { adminAddress, minDelay } = genesisParams.timelockParameters;
-            const timelockAddress = output.genesisSCNames[GENESIS_CONTRACT_NAMES.POLYGON_TIMELOCK];
+            const timelockAddress = getTimelockAddress(output.genesisSCNames) as string;
             const timelockStorage = accounts[timelockAddress.toLowerCase()].storage;
 
             expect(timelockStorage).to.deep.equal(initializeTimelockStorage(minDelay, adminAddress, timelockAddress));

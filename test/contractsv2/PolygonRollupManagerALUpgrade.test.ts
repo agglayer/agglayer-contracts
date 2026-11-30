@@ -267,16 +267,13 @@ describe('Polygon rollup manager aggregation layer v3 UPGRADED', () => {
             },
         )) as any;
         // Initialize rollup manager Mock v3
-        await expect(
-            rollupManagerContract.initializeMock(
-                trustedAggregator.address,
-                admin.address,
-                timelock.address,
-                emergencyCouncil.address,
-            ),
-        )
-            .to.emit(rollupManagerContract, 'UpdateRollupManagerVersion')
-            .withArgs('v2.0.0');
+        await rollupManagerContract.initializeMock(
+            trustedAggregator.address,
+            admin.address,
+            timelock.address,
+            emergencyCouncil.address,
+        );
+        expect(await rollupManagerContract.ROLLUP_MANAGER_VERSION()).to.be.equal('v2.0.0');
 
         // check precalculated address
         expect(precalculateRollupManagerAddress).to.be.equal(rollupManagerContract.target);

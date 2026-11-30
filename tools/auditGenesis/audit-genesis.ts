@@ -10,6 +10,7 @@ import { GENESIS_CONTRACT_NAMES, POLYGON_MULTISIG, TIMELOCK } from '../../src/co
 import {
     computeGenesisStateRoot,
     EMPTY_TRIE_ROOT,
+    getTimelockAddress,
     getTimelockRoleMemberSlot,
     initializeTimelockStorage,
 } from '../../src/genesis/genesis-helpers';
@@ -1114,7 +1115,7 @@ async function auditSafeAdmin(
     startSection(TIMELOCK_SECTION);
     const adminAddress = genesisOutput.timelockParameters?.adminAddress;
     const minDelay = genesisOutput.timelockParameters?.minDelay;
-    const timelockAddress = genesisOutput.genesisSCNames?.[GENESIS_CONTRACT_NAMES.POLYGON_TIMELOCK];
+    const timelockAddress = getTimelockAddress(genesisOutput.genesisSCNames);
     const proxyAdminAddress = genesisOutput.genesisSCNames?.[GENESIS_CONTRACT_NAMES.PROXY_ADMIN];
 
     if (!ethers.isAddress(adminAddress) || minDelay === undefined || !ethers.isAddress(timelockAddress)) {

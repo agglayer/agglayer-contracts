@@ -141,6 +141,17 @@ const config: HardhatUserConfig = {
                     evmVersion: 'shanghai',
                 }, // try yul optimizer
             },
+            // L2 genesis timelock: same compiler settings as the previous L2 timelock (PolygonZkEVMTimelock, 0.8.20)
+            '@openzeppelin/contracts4/governance/TimelockController.sol': {
+                version: '0.8.20',
+                settings: {
+                    optimizer: {
+                        enabled: true,
+                        runs: 999999,
+                    },
+                    evmVersion: 'shanghai',
+                },
+            },
             'contracts/AgglayerBridge.sol': {
                 version: '0.8.28',
                 settings: {

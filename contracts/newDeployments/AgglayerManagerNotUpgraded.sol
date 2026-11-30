@@ -25,12 +25,16 @@ contract AgglayerManagerNotUpgraded is AgglayerManager {
         )
     {}
 
+    /**
+     * @dev Initialized version 5 matches the AgglayerManager proxies already deployed (mainnet, Cardona),
+     * so a future upgrade initializer (reinitializer(6)) works on both upgraded and freshly deployed managers
+     */
     function initialize(
         address trustedAggregator,
         address admin,
         address timelock,
         address emergencyCouncil
-    ) external reinitializer(6) {
+    ) external reinitializer(5) {
         // Constant deployment variables
 
         // Initialize OZ contracts

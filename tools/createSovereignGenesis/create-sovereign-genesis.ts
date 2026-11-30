@@ -18,7 +18,7 @@ import { logger } from '../../src/logger';
 import { formatGenesis } from './helpers';
 import { addSAFEBytecode } from './helpers-safe';
 import { checkBridgeAddress } from '../utils';
-import { GENESIS_CONTRACT_NAMES, POLYGON_MULTISIG } from '../../src/constants';
+import { GENESIS_CONTRACT_NAMES, POLYGON_MULTISIG, SUPPORT_TIMELOCK } from '../../src/constants';
 // read files
 import genesisBase from './genesis-base.json';
 import createGenesisSovereignParams from './create-genesis-sovereign-params.json';
@@ -186,9 +186,7 @@ async function main() {
     }
 
     // nobody could ever propose an L2 upgrade: upgrades locked forever
-    const genesisBaseTimelock = genesisBase.genesis.find(
-        (obj: any) => obj.contractName === GENESIS_CONTRACT_NAMES.POLYGON_TIMELOCK,
-    );
+    const genesisBaseTimelock = genesisBase.genesis.find((obj: any) => SUPPORT_TIMELOCK.includes(obj.contractName));
     const adminAddressLower = createGenesisSovereignParams.timelockParameters.adminAddress.toLowerCase();
     if (
         adminAddressLower === ethers.ZeroAddress ||
@@ -364,7 +362,7 @@ async function main() {
     if (createGenesisSovereignParams.setTimelockParameters === true) {
         logger.info('Add timelockParameters');
         const timelockContractInfo = finalGenesis.genesis.find(function (obj) {
-            return obj.contractName === GENESIS_CONTRACT_NAMES.POLYGON_TIMELOCK;
+            return SUPPORT_TIMELOCK.includes(obj.contractName);
         });
 
         const storageTimelock = initializeTimelockStorage(

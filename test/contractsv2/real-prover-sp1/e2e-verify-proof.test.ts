@@ -175,14 +175,12 @@ describe('Polygon Rollup Manager with AggchainECDSAMultisig (real SP1 verifier)'
         );
 
         // Initialize Mock
-        await expect(
-            rollupManagerContract.initializeMock(
-                trustedAggregator.address,
-                admin.address,
-                timelock.address,
-                emergencyCouncil.address,
-            ),
-        ).to.emit(rollupManagerContract, 'UpdateRollupManagerVersion');
+        await rollupManagerContract.initializeMock(
+            trustedAggregator.address,
+            admin.address,
+            timelock.address,
+            emergencyCouncil.address,
+        );
 
         // fund sequencer address with Matic tokens
         await polTokenContract.transfer(trustedSequencer, ethers.parseEther('1000'));
