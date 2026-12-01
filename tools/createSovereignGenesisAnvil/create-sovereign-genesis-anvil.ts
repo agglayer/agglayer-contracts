@@ -115,6 +115,16 @@ export function checkGenesisParameters(params: any) {
         throw new Error('timelockParameters.minDelay must be a non-negative integer');
     }
 
+    // optional deployer of the genesis contracts (default DEFAULT_GENESIS_DEPLOYER)
+    if (params.genesisDeployer !== undefined) {
+        if (!isNonZeroAddress(params.genesisDeployer)) {
+            throw new Error('genesisDeployer must be a non-zero address');
+        }
+        if (params.genesisDeployer.toLowerCase() === adminAddress.toLowerCase()) {
+            throw new Error('genesisDeployer must not be timelockParameters.adminAddress');
+        }
+    }
+
     // checks like in the bridge contract
     if (
         isNonZeroAddress(params.gasTokenAddress) &&
@@ -201,7 +211,7 @@ export async function main(params: any) {
     const gasToken = await getGasTokenInfo(l1Bridge, params.gasTokenAddress);
 
     logger.info('Creating the genesis on Anvil');
-    const { genesis, outputAddresses } = await createGenesisAnvil({
+    const { genesis, outputAddresses, genesisDeployer } = await createGenesisAnvil({
         chainID: params.chainID,
         anvilPort: params.anvilPort ?? DEFAULT_ANVIL_PORT,
         bridgeAddress: baseBridge.address,
@@ -224,6 +234,7 @@ export async function main(params: any) {
         aggOracleThreshold: params.aggOracleThreshold,
         timelockParameters: params.timelockParameters,
         preMintAccounts: params.setPreMintAccounts === true ? params.preMintAccounts : [],
+        genesisDeployer: params.genesisDeployer,
     });
 
     // add Safe deterministic deployment factories, Safe v1.3.0 & Safe v1.4.1-3 contracts
@@ -274,6 +285,7 @@ export async function main(params: any) {
         proxiedTokensManager: params.proxiedTokensManager,
         bridgeBalance: bridgeBalance.toString(),
         timelockParameters: params.timelockParameters,
+        genesisDeployer,
         genesisSCNames,
     };
     if (params.setPreMintAccounts === true) {

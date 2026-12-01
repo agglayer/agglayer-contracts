@@ -11,8 +11,9 @@ import { logger } from '../../src/logger';
 /// Minimum Anvil version: dumps the state with the account storage
 export const MIN_ANVIL_VERSION = '1.4.0';
 
-/// Address that sends all the transactions on Anvil. It is impersonated (nobody holds its key) and removed from the genesis
-export const GENESIS_DEPLOYER = ethers.getAddress(
+/// Default address that sends all the transactions on Anvil (0xE69DB8E4286264b75f289bCbDa08ABce32538F66), used when
+/// `genesisDeployer` is not set. It is impersonated (nobody holds its key) and removed from the genesis
+export const DEFAULT_GENESIS_DEPLOYER = ethers.getAddress(
     ethers.dataSlice(ethers.id('createSovereignGenesisAnvil.deployer'), 12),
 );
 
@@ -71,6 +72,9 @@ export interface GenesisAnvilParams {
     timelockParameters: { adminAddress: string; minDelay: number };
     /// Accounts credited with an initial balance
     preMintAccounts?: { address: string; balance: string }[];
+    /// Address that sends all the transactions (impersonated, removed from the genesis). Default: DEFAULT_GENESIS_DEPLOYER
+    /// It is the `deployer` immutable of the AgglayerBridgeL2 implementation, so it changes its bytecode
+    genesisDeployer?: string;
 }
 
 export interface GenesisAnvilResult {
@@ -78,6 +82,8 @@ export interface GenesisAnvilResult {
     genesis: { genesis: any[] };
     /// [contract name <--> address] of the deployed contracts
     outputAddresses: Record<string, string>;
+    /// Address that sent all the transactions
+    genesisDeployer: string;
 }
 
 /**
@@ -212,9 +218,31 @@ async function deployGenesis(provider: JsonRpcProvider, params: GenesisAnvilPara
     }
     const initialAccounts = Object.keys(await dumpAccounts(provider));
 
-    await provider.send('anvil_impersonateAccount', [GENESIS_DEPLOYER]);
-    await provider.send('anvil_setBalance', [GENESIS_DEPLOYER, ethers.toQuantity(ethers.parseEther('1000'))]);
-    const deployer = new JsonRpcSigner(provider, GENESIS_DEPLOYER);
+    // deployer: an empty account (no code, no nonce) that is none of the genesis accounts
+    const genesisDeployer = ethers.getAddress(params.genesisDeployer ?? DEFAULT_GENESIS_DEPLOYER);
+    const forbiddenDeployers = [
+        ethers.ZeroAddress,
+        bridgeAddress,
+        gerAddress,
+        timelockParameters.adminAddress,
+        ...(params.preMintAccounts ?? []).map(({ address }) => address),
+    ].map((a) => a.toLowerCase());
+    if (forbiddenDeployers.includes(genesisDeployer.toLowerCase())) {
+        throw new Error(
+            `genesisDeployer ${genesisDeployer} must not be the zero address, the bridge, the GER, the timelock admin nor a preMintAccount`,
+        );
+    }
+    if (
+        (await provider.getCode(genesisDeployer)) !== '0x' ||
+        (await provider.getTransactionCount(genesisDeployer)) !== 0
+    ) {
+        throw new Error(`genesisDeployer ${genesisDeployer} must be an empty account on Anvil`);
+    }
+    logger.info(`Genesis deployer: ${genesisDeployer}`);
+
+    await provider.send('anvil_impersonateAccount', [genesisDeployer]);
+    await provider.send('anvil_setBalance', [genesisDeployer, ethers.toQuantity(ethers.parseEther('1000'))]);
+    const deployer = new JsonRpcSigner(provider, genesisDeployer);
     const factory = async (name: string) => (await ethers.getContractFactory(name)).connect(deployer);
     const deploy = async (name: string, args: any[] = []) => {
         const contract = await (await factory(name)).deploy(...args);
@@ -335,7 +363,7 @@ async function deployGenesis(provider: JsonRpcProvider, params: GenesisAnvilPara
         await provider.send('anvil_setBalance', [address, ethers.toQuantity(BigInt(balance))]);
     }
 
-    await checkGenesisState(provider, params, names, globalExitRootUpdater as string);
+    await checkGenesisState(provider, params, names, globalExitRootUpdater as string, genesisDeployer);
 
     /// /////////////////////////
     ///   DUMP THE GENESIS   ///
@@ -346,7 +374,7 @@ async function deployGenesis(provider: JsonRpcProvider, params: GenesisAnvilPara
     const coinbase = (await provider.getBlock('latest'))?.miner ?? ethers.ZeroAddress;
     const ignored = new Set(
         [
-            GENESIS_DEPLOYER,
+            genesisDeployer,
             temporaryBridgeProxy.target,
             temporaryGerProxy.target,
             coinbase,
@@ -385,7 +413,7 @@ async function deployGenesis(provider: JsonRpcProvider, params: GenesisAnvilPara
     // every contract and preminted account must be in the genesis
     expect(genesis.length).to.equal(Object.keys(names).length + preMinted.size);
 
-    return { genesis: { genesis }, outputAddresses: names };
+    return { genesis: { genesis }, outputAddresses: names, genesisDeployer };
 }
 
 /**
@@ -396,6 +424,7 @@ async function checkGenesisState(
     params: GenesisAnvilParams,
     names: Record<string, string>,
     globalExitRootUpdater: string,
+    genesisDeployer: string,
 ) {
     const at = async (name: string, address: string) =>
         (await ethers.getContractAt(name, address)).connect(provider) as any;
@@ -411,7 +440,7 @@ async function checkGenesisState(
     expect(await timelock.getMinDelay()).to.equal(minDelay);
     for (const role of Object.values(TIMELOCK.ROLES)) {
         expect(await timelock.hasRole(role, adminAddress)).to.equal(true);
-        expect(await timelock.hasRole(role, GENESIS_DEPLOYER)).to.equal(false);
+        expect(await timelock.hasRole(role, genesisDeployer)).to.equal(false);
     }
     expect(await timelock.hasRole(TIMELOCK.ROLES.TIMELOCK_ADMIN_ROLE, timelockAddress)).to.equal(true);
 

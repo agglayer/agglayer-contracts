@@ -26,7 +26,7 @@ The script does the following:
 
 - No `zkevm-commonjs`: no zkEVM state root (`root`) in the output, vanilla clients do not use it.
 - Only the bridge and global exit root manager proxies keep the genesis base addresses. All the other contracts are new deployments, so their addresses (and the storage slots that depend on them) differ. The legacy genesis base accounts (`PolygonZkEVMDeployer`, `deployer`, `keyless Deployer`) are not included.
-- All the transactions are sent by an impersonated address nobody holds the key of (`GENESIS_DEPLOYER` in `genesis-anvil.ts`), which is removed from the genesis.
+- All the transactions are sent by an impersonated address, removed from the genesis: `genesisDeployer` if set, otherwise `DEFAULT_GENESIS_DEPLOYER` in `genesis-anvil.ts` (`0xE69DB8E4286264b75f289bCbDa08ABce32538F66`, nobody holds its key).
 
 ## Setup
 
@@ -60,6 +60,7 @@ cp ./tools/createSovereignGenesis/genesis-base.json.example ./tools/createSovere
 
 - Set your parameters: same as [`createSovereignGenesis`](../createSovereignGenesis/README.md), plus:
     - `anvilPort` (optional): port of the local Anvil node (default `8546`), it must be free
+    - `genesisDeployer` (optional): address that deploys and initializes all the contracts (default `0xE69DB8E4286264b75f289bCbDa08ABce32538F66`). It is impersonated, so no key is needed, and it is not in the genesis. It is stored as the `deployer` immutable of the `AgglayerBridgeL2` implementation, so it changes that bytecode and every contract address derived from it. It must not be the timelock admin, the bridge, the GER nor a preminted account
 
 - Run tool:
 

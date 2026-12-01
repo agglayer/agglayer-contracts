@@ -12,7 +12,7 @@ import { addSAFEBytecode } from '../../tools/createSovereignGenesis/helpers-safe
 import safeContracts from '../../tools/createSovereignGenesis/safe-contracts.json';
 import {
     createGenesisAnvil,
-    GENESIS_DEPLOYER,
+    DEFAULT_GENESIS_DEPLOYER,
     GenesisAnvilParams,
 } from '../../tools/createSovereignGenesisAnvil/genesis-anvil';
 import { checkGenesisParameters } from '../../tools/createSovereignGenesisAnvil/create-sovereign-genesis-anvil';
@@ -155,7 +155,7 @@ describe('Tool createSovereignGenesisAnvil', function () {
         expect(entries.find((obj: any) => obj.accountName === 'preMintAccount_0').address).to.equal(accounts[8]);
         // neither the deployer nor the Anvil predeploys, no WETH nor AggOracleCommittee
         const addresses = entries.map((obj: any) => obj.address.toLowerCase());
-        expect(addresses).to.not.include(GENESIS_DEPLOYER.toLowerCase());
+        expect(addresses).to.not.include(DEFAULT_GENESIS_DEPLOYER.toLowerCase());
         expect(addresses).to.not.include('0x4e59b44847b379578588920ca78fbf26c0b4956c');
         expect(outputAddresses).to.not.have.property(GENESIS_CONTRACT_NAMES.WETH_PROXY);
         expect(outputAddresses).to.not.have.property(GENESIS_CONTRACT_NAMES.AGG_ORACLE_PROXY);
@@ -309,6 +309,45 @@ describe('Tool createSovereignGenesisAnvil', function () {
         expect(await committee.getValidatorsCount()).to.equal(2);
     });
 
+    it('uses a custom genesisDeployer', async () => {
+        const customDeployer = ethers.getAddress(ethers.dataSlice(ethers.id('custom genesis deployer'), 12));
+        const params = buildParams(1003, { genesisDeployer: customDeployer });
+        const { genesis, outputAddresses, genesisDeployer } = await createGenesisAnvil(params);
+        expect(genesisDeployer).to.equal(customDeployer);
+
+        // the deployer is not in the genesis and the contracts are deployed from it
+        const addresses = genesis.genesis.map((obj: any) => obj.address.toLowerCase());
+        expect(addresses).to.not.include(customDeployer.toLowerCase());
+        expect(outputAddresses[GENESIS_CONTRACT_NAMES.TIMELOCK]).to.equal(
+            ethers.getCreateAddress({ from: customDeployer, nonce: 0 }),
+        );
+        // it is the deployer immutable of the bridge implementation
+        const bridgeImplementation = genesis.genesis.find(
+            (obj: any) => obj.contractName === GENESIS_CONTRACT_NAMES.SOVEREIGN_BRIDGE_IMPLEMENTATION,
+        );
+        expect(bridgeImplementation.bytecode.toLowerCase()).to.include(customDeployer.slice(2).toLowerCase());
+        expect(bridgeImplementation.bytecode.toLowerCase()).to.not.include(
+            DEFAULT_GENESIS_DEPLOYER.slice(2).toLowerCase(),
+        );
+
+        // forbidden deployers
+        const expectReject = async (overrides: Partial<GenesisAnvilParams>, message: string) => {
+            let error: any;
+            try {
+                await createGenesisAnvil(buildParams(1004, overrides));
+            } catch (e) {
+                error = e;
+            }
+            expect(error?.message).to.include(message);
+        };
+        await expectReject({ genesisDeployer: params.timelockParameters.adminAddress }, 'genesisDeployer');
+        await expectReject({ genesisDeployer: base.bridge.address }, 'genesisDeployer');
+        await expectReject(
+            { genesisDeployer: '0x4e59b44847b379578588920ca78fbf26c0b4956c' },
+            'must be an empty account on Anvil',
+        );
+    });
+
     it('rejects invalid tool parameters', () => {
         const params = JSON.parse(
             fs.readFileSync(
@@ -327,5 +366,12 @@ describe('Tool createSovereignGenesisAnvil', function () {
             'setTimelockParameters must be set to true',
         );
         expect(() => checkGenesisParameters({ ...params, aggOracleThreshold: 3 })).to.throw('aggOracleThreshold');
+        expect(() => checkGenesisParameters({ ...params, genesisDeployer: accounts[0] })).to.not.throw();
+        expect(() => checkGenesisParameters({ ...params, genesisDeployer: ethers.ZeroAddress })).to.throw(
+            'genesisDeployer must be a non-zero address',
+        );
+        expect(() =>
+            checkGenesisParameters({ ...params, genesisDeployer: params.timelockParameters.adminAddress }),
+        ).to.throw('genesisDeployer must not be timelockParameters.adminAddress');
     });
 });
