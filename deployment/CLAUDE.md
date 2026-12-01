@@ -42,7 +42,7 @@ Both live in `deployment/v2/` (copy from `.example` files):
 - `adminZkEVM`: rollup admin
 - `gasTokenAddress`: native gas token (0x0 for ETH)
 - `programVKey`: must be bytes32(0)
-- `isVanillaClient`: flag for sovereign chains (requires `sovereignParams`)
+- `isVanillaClient`: flag for sovereign chains (their genesis is created afterwards with `tools/createSovereignGenesisAnvil`)
 - `aggchainParams`: for AggchainECDSA/AggchainFEP (see deployment/v2/README.md for full details)
 
 **Optional params** (both files): `deployerPvtKey`, `maxFeePerGas`, `maxPriorityFeePerGas`, `multiplierGas`

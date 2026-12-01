@@ -22,7 +22,6 @@ After building, deployment output is in:
 - `docker/deploymentOutput/deploy_output.json`
 - `docker/deploymentOutput/create_rollup_output.json`
 - `docker/deploymentOutput/genesis.json`
-- `docker/deploymentOutput/genesis_sovereign.json`
 
 ## Config
 
@@ -32,7 +31,7 @@ After building, deployment output is in:
 ## Creating Additional Rollups in Docker
 
 1. Copy template from `./docker/scripts/v2/create_rollup_parameters_docker-xxxx.json` to `deployment/v2/create_rollup_parameters.json`
-2. Copy `genesis.json`, `genesis_sovereign.json` and `deploy_output.json` from `docker/deploymentOutput/` to `deployment/v2/`
+2. Copy `genesis.json` and `deploy_output.json` from `docker/deploymentOutput/` to `deployment/v2/`
 3. Run `npx hardhat run ./deployment/v2/4_createRollup.ts --network localhost`
 
 ## Default Mnemonic

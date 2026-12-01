@@ -85,15 +85,7 @@ A new folder will be created with the following name `deployments/${network}_$(d
 - `consensusContract`: select between consensus contract. Supported: `["AggchainECDSA", "AggchainFEP"]`. StateTransition (`PolygonZkEVMEtrog`, `PolygonValidiumEtrog`) and `PolygonPessimisticConsensus` rollups can no longer be created since AgglayerManager v2.0.0.
 - `gasTokenAddress`: address, Gas token address, empty or address(0) for ether
 - `programVKey`: must be bytes32(0) for aggchains.
-- `isVanillaClient`: Flag for vanilla/sovereign clients handling
-- `sovereignParams`: Only mandatory if isVanillaClient = true
-    - `bridgeManager`: bridge manager address
-    - `sovereignWETHAddress`: sovereign WETH address
-    - `sovereignWETHAddressIsNotMintable`: Flag to indicate if the wrapped ETH is not mintable
-    - `globalExitRootUpdater`: Address of globalExitRootUpdater for sovereign chains
-    - `globalExitRootRemover`: Address of globalExitRootRemover for sovereign chains
-    - `emergencyBridgePauser`: emergency bridge pauser address, can stop the bridge, recommended to be a multisig
-    - `emergencyBridgeUnpauser`: emergency bridge unpauser address, can unpause the bridge, recommended to be a multisig
+- `isVanillaClient`: Flag for vanilla/sovereign clients handling. The sovereign genesis is not created by this script: once the rollup is created, create it with [`createSovereignGenesisAnvil`](../../tools/createSovereignGenesisAnvil/README.md)
 - `aggchainParams`: mandatory
     - `aggchainManager`: Address that manages all the functionalities related to the aggchain
     - `aggchainManagerPvtKey`: (Optional) Private key for the aggchainManager account. If provided, will be used to sign transactions. If empty, will use deployer.

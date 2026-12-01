@@ -1,6 +1,6 @@
 # Create new Rollup
 Script to call `createNewRollup` function.
--  This script needs of a genesis as input only if we are trying to deploy a sovereign chain. The genesis will only be updated in case of trying to deploy a sovereign chain. In this case, this new sovereign genesis will be appended at the output file
+-  It does not create the genesis of sovereign (vanilla client) chains: once the rollup is created, create it with [`createSovereignGenesisAnvil`](../createSovereignGenesisAnvil/README.md)
 
 ## Setup
 - install packages
@@ -40,22 +40,9 @@ cp ./tools/createNewRollup/create_new_rollup.json.example ./tools/createNewRollu
     - `timelockSalt(optional)`: timelock salt, only required on timelock type
     -   `rollupManagerAddress`: Address of deployed rollupManager contract
     -   `rollupTypeId`: The id of the rollup type of the rollup to deploy. It must be an ALGateway rollup type. WARNING: the type must match with the `consensusContractName`. Example: if the type is AggchainFEP, the contract name has to be `AggchainFEP`
-    -   `proxiedTokensManager`:  Address of proxiedTokensManager role
-    -   `isVanillaClient`: Flag for vanilla/sovereign clients handling
-    -   `sovereignParams`:
-        -   `bridgeManager`: bridge manager address
-        -   `sovereignWETHAddress`: sovereign WETH address
-        -   `sovereignWETHAddressIsNotMintable`: Flag to indicate if the wrapped ETH is not mintable
-        -   `globalExitRootUpdater`: Address of globalExitRootUpdater for sovereign chains
-        -   `globalExitRootRemover`: Address of globalExitRootRemover for sovereign chains
-        -   `emergencyBridgePauser`: Address of emergencyBridgePauser role
-        -   `emergencyBridgeUnpauser`: Address of emergencyBridgeUnpauser role
+    -   `isVanillaClient`: Flag for vanilla/sovereign clients handling. If `false` and the consensus is `AggchainECDSAMultisig`, the bridge initialization batch is added to the output
     - `aggchainParams`:
         -   `aggchainManager`: Address that manages all the functionalities related to the aggchain
-
--  Set your parameters -> genesis.json
-  - Is the genesis used to create the rollupType
-  - It is only necessary in case you want to create a sovereign/vanilla chain because it will be updated
 
 -  Run tool:
 ```
@@ -65,5 +52,4 @@ npx hardhat run ./tools/createNewRollup/createNewRollup.ts --network <network>
 ### More Info
 - All commands are done from root repository
 - The output files will be saved at `./tools/createNewRollup/create_new_rollup_output_{type}_{date}.json`
-- In case is a sovereign chain, the updated genesis is saved inside the output file, the original `genesis.json` is not modified
 - If the script fails, check the logs, most of the errors are handled and are auto explanatory

@@ -41,7 +41,6 @@ rm -rf docker/deploymentOutput
 mkdir docker/deploymentOutput
 mv deployment/v2/deploy_output.json docker/deploymentOutput
 mv deployment/v2/genesis.json docker/deploymentOutput
-[ -f deployment/v2/genesis_sovereign.json ] && mv deployment/v2/genesis_sovereign.json docker/deploymentOutput
 mv deployment/v2/create_rollup_output_* docker/deploymentOutput/create_rollup_output.json
 DEV_PERIOD=1 $DOCKER_COMPOSE_CMD -f docker/docker-compose.yml down
 docker build -t hermeznetwork/geth-zkevm-contracts -f docker/Dockerfile .

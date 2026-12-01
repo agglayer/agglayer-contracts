@@ -11,24 +11,17 @@ import '../helpers/utils';
 
 import * as utilsFEP from '../../src/utils-aggchain-FEP';
 import * as utilsAggchain from '../../src/utils-common-aggchain';
-import {
-    GENESIS_CONTRACT_NAMES,
-    DEFAULT_ADMIN_ROLE,
-    ADD_ROLLUP_TYPE_ROLE,
-    CREATE_ROLLUP_ROLE,
-} from '../../src/constants';
+import { DEFAULT_ADMIN_ROLE, ADD_ROLLUP_TYPE_ROLE, CREATE_ROLLUP_ROLE } from '../../src/constants';
 import { AgglayerManager, AgglayerBridge, AgglayerGateway } from '../../typechain-types';
 import createRollupParameters from './create_rollup_parameters.json';
 import deployOutput from './deploy_output.json';
-import updateVanillaGenesis from './utils/updateVanillaGenesis';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const pathGenesis = path.join(__dirname, './genesis.json');
-const pathGenesisSovereign = path.join(__dirname, './genesis_sovereign.json');
 
 // eslint-disable-next-line import/no-dynamic-require, @typescript-eslint/no-var-requires
-let genesis = require(pathGenesis);
+const genesis = require(pathGenesis);
 
 const dateStr = new Date().toISOString();
 const pathOutputJson = path.join(__dirname, `./create_rollup_output_${dateStr}.json`);
@@ -69,7 +62,6 @@ async function main() {
         forkID,
         consensusContract,
         isVanillaClient,
-        sovereignParams,
         programVKey,
     } = createRollupParameters;
 
@@ -89,27 +81,6 @@ async function main() {
 
     if (createRollupParameters.aggchainParams === undefined) {
         throw new Error(`Missing parameter: aggchainParams`);
-    }
-
-    // Check consensus compatibility
-    if (isVanillaClient) {
-        // Check sovereign params
-        const mandatorySovereignParams = [
-            'bridgeManager',
-            'sovereignWETHAddress',
-            'sovereignWETHAddressIsNotMintable',
-            'globalExitRootUpdater',
-            'globalExitRootRemover',
-            'emergencyBridgePauser',
-            'emergencyBridgeUnpauser',
-            'proxiedTokensManager',
-        ];
-        // eslint-disable-next-line no-restricted-syntax
-        for (const parameterName of mandatorySovereignParams) {
-            if (typeof sovereignParams[parameterName] === undefined || sovereignParams[parameterName] === '') {
-                throw new Error(`Missing sovereign parameter: ${parameterName}`);
-            }
-        }
     }
 
     // Load provider
@@ -441,106 +412,64 @@ async function main() {
 
     let batchData = '';
     /**
-        If the system is running a "vanilla client" (i.e., a basic, unmodified Ethereum client or rollup setup),
-        the genesis block should include the deployment of the sovereign contracts, and these contracts should 
-        already be initialized with their required initial state and configurations. This means that the genesis
-        block will contain the initial state for these contracts, allowing the system to start running without
-        needing any additional initialization steps. However, for other rollups, additional configuration is needed.
-        In this case, instead of having everything pre-initialized in the genesis block, we must inject an 
-        "initialization batch" into the genesis file. This batch will contain specific instructions for 
-        initializing the contracts at the time of rollup deployment. The injected initialization batch allows 
-        the system to be configured dynamically during deployment.
+        Vanilla clients: the sovereign genesis (bridge & global exit root manager deployed and initialized) is not created
+        here, create it with `tools/createSovereignGenesisAnvil` once the rollup is created.
+        Non vanilla AggchainECDSAMultisig rollups: an "initialization batch" that initializes the bridge is injected.
      */
-    if (isVanillaClient) {
-        const initializeParams = {
-            rollupID,
-            gasTokenAddress,
-            gasTokenNetwork,
-            polygonRollupManager: ethers.ZeroAddress,
-            gasTokenMetadata,
-            bridgeManager: sovereignParams.bridgeManager,
-            sovereignWETHAddress: sovereignParams.sovereignWETHAddress,
-            sovereignWETHAddressIsNotMintable: sovereignParams.sovereignWETHAddressIsNotMintable,
-            globalExitRootUpdater: sovereignParams.globalExitRootUpdater,
-            globalExitRootRemover: sovereignParams.globalExitRootRemover,
-            emergencyBridgePauser: sovereignParams.emergencyBridgePauser,
-            emergencyBridgeUnpauser: sovereignParams.emergencyBridgeUnpauser,
-            proxiedTokensManager: sovereignParams.proxiedTokensManager,
+    if (!isVanillaClient && consensusContract === utilsAggchain.AGGCHAIN_CONTRACT_NAMES.ECDSA) {
+        // Add the first batch of the created rollup
+        const newZKEVMContract = (await PolygonconsensusFactory.attach(newZKEVMAddress)) as any;
+
+        // Get last GER
+        const lastGER = await globalExitRootManagerContract.getLastGlobalExitRoot();
+
+        const dataInjectedTx = await polygonZkEVMBridgeContract.interface.encodeFunctionData(
+            'initialize(uint32,address,uint32,address,address,bytes)',
+            [
+                rollupID,
+                gasTokenAddress,
+                gasTokenNetwork,
+                Constants.ADDRESS_GLOBAL_EXIT_ROOT_MANAGER_L2, // Global exit root address on L2
+                ethers.ZeroAddress, // Rollup manager on L2 does not exist
+                gasTokenMetadata as any,
+            ],
+        );
+
+        // check maximum length is 65535
+        if ((dataInjectedTx.length - 2) / 2 > 0xffff) {
+            // throw error
+            throw new Error(`HugeTokenMetadataNotSupported`);
+        }
+
+        const injectedTx = {
+            type: 0, // force ethers to parse it as a legacy transaction
+            chainId: 0, // force ethers to parse it as a pre-EIP155 transaction
+            to: await newZKEVMContract.bridgeAddress(),
+            value: 0,
+            gasPrice: 0,
+            gasLimit: 30000000,
+            nonce: 0,
+            data: dataInjectedTx,
+            signature: {
+                v: '0x1b',
+                r: '0x00000000000000000000000000000000000000000000000000000005ca1ab1e0',
+                s: '0x000000000000000000000000000000000000000000000000000000005ca1ab1e',
+            },
         };
-        genesis = await updateVanillaGenesis(genesis, chainID, initializeParams);
-        // Add weth proxy and implementation address to deployment output if gas token address is provided and sovereignWETHAddress is not provided
-        if (
-            gasTokenAddress !== ethers.ZeroAddress &&
-            ethers.isAddress(gasTokenAddress) &&
-            (sovereignParams.sovereignWETHAddress === ethers.ZeroAddress ||
-                !ethers.isAddress(sovereignParams.sovereignWETHAddress))
-        ) {
-            const wethObject = genesis.genesis.find(function (obj) {
-                return obj.contractName === GENESIS_CONTRACT_NAMES.WETH_PROXY;
-            });
-            outputJson.WETHProxyAddress = wethObject.address;
 
-            const wethImpObject = genesis.genesis.find(function (obj) {
-                return obj.contractName === GENESIS_CONTRACT_NAMES.TOKEN_WRAPPED_IMPLEMENTATION;
-            });
-            outputJson.WETHImplementationAddress = wethImpObject.address;
-        }
-    } else {
-        if (consensusContract === utilsAggchain.AGGCHAIN_CONTRACT_NAMES.ECDSA) {
-            // Add the first batch of the created rollup
-            const newZKEVMContract = (await PolygonconsensusFactory.attach(newZKEVMAddress)) as any;
+        // serialize transactions
+        const txObject = ethers.Transaction.from(injectedTx);
 
-            // Get last GER
-            const lastGER = await globalExitRootManagerContract.getLastGlobalExitRoot();
-
-            const dataInjectedTx = await polygonZkEVMBridgeContract.interface.encodeFunctionData(
-                'initialize(uint32,address,uint32,address,address,bytes)',
-                [
-                    rollupID,
-                    gasTokenAddress,
-                    gasTokenNetwork,
-                    Constants.ADDRESS_GLOBAL_EXIT_ROOT_MANAGER_L2, // Global exit root address on L2
-                    ethers.ZeroAddress, // Rollup manager on L2 does not exist
-                    gasTokenMetadata as any,
-                ],
-            );
-
-            // check maximum length is 65535
-            if ((dataInjectedTx.length - 2) / 2 > 0xffff) {
-                // throw error
-                throw new Error(`HugeTokenMetadataNotSupported`);
-            }
-
-            const injectedTx = {
-                type: 0, // force ethers to parse it as a legacy transaction
-                chainId: 0, // force ethers to parse it as a pre-EIP155 transaction
-                to: await newZKEVMContract.bridgeAddress(),
-                value: 0,
-                gasPrice: 0,
-                gasLimit: 30000000,
-                nonce: 0,
-                data: dataInjectedTx,
-                signature: {
-                    v: '0x1b',
-                    r: '0x00000000000000000000000000000000000000000000000000000005ca1ab1e0',
-                    s: '0x000000000000000000000000000000000000000000000000000000005ca1ab1e',
-                },
-            };
-
-            // serialize transactions
-            const txObject = ethers.Transaction.from(injectedTx);
-
-            const customData = processorUtils.rawTxToCustomRawTx(txObject.serialized);
-            batchData = {
-                batchL2Data: customData,
-                globalExitRoot: lastGER,
-                timestamp: blockDeploymentRollup.timestamp,
-                sequencer: trustedSequencer,
-                l1BlockNumber: blockDeploymentRollup.number,
-                l1BlockHash: blockDeploymentRollup.hash,
-                l1ParentHash: blockDeploymentRollup.parentHash,
-            };
-        }
+        const customData = processorUtils.rawTxToCustomRawTx(txObject.serialized);
+        batchData = {
+            batchL2Data: customData,
+            globalExitRoot: lastGER,
+            timestamp: blockDeploymentRollup.timestamp,
+            sequencer: trustedSequencer,
+            l1BlockNumber: blockDeploymentRollup.number,
+            l1BlockHash: blockDeploymentRollup.hash,
+            l1ParentHash: blockDeploymentRollup.parentHash,
+        };
     }
     outputJson.firstBatchData = batchData;
     outputJson.genesis = genesis.root;
@@ -552,10 +481,6 @@ async function main() {
     outputJson.rollupTypeId = newRollupTypeID;
     outputJson.rollupID = rollupID;
 
-    // Rewrite updated genesis in case of vanilla client
-    if (isVanillaClient) {
-        fs.writeFileSync(pathGenesisSovereign, JSON.stringify(genesis, null, 1));
-    }
     fs.writeFileSync(pathOutputJson, JSON.stringify(outputJson, null, 1));
 }
 

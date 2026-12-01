@@ -43,6 +43,5 @@ mv ./deployment/v2/create_rollup_output_*.json ./docker/deploymentOutput/create_
 # move deployment output to output folder
 mv deployment/v2/deploy_output.json docker/deploymentOutput
 mv deployment/v2/genesis.json docker/deploymentOutput
-[ -f deployment/v2/genesis_sovereign.json ] && mv deployment/v2/genesis_sovereign.json docker/deploymentOutput
 DEV_PERIOD=1 docker compose -f docker/docker-compose.yml down
 docker build -t hermeznetwork/geth-zkevm-contracts -f docker/Dockerfile .

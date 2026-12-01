@@ -58,7 +58,7 @@ You can change the deployment `mnemonic` creating a `.env` file in the project r
 - `maxPriorityFeePerGas(optional)`: string, Set `maxPriorityFeePerGas`, must define as well `maxFeePerGas` to use it
 - `multiplierGas(optional)`: number, Gas multiplier with 3 decimals. If `maxFeePerGas` and `maxPriorityFeePerGas` are set, this will not take effect
 - `programVKey`: program key for pessimistic consensus
-- `isVanillaClient`: Flag for vanilla/sovereign clients handling
+- `isVanillaClient`: Flag for vanilla/sovereign clients handling (their genesis is created with `tools/createSovereignGenesisAnvil`)
 - `aggchainParams`: Only mandatory if consensusContract is AggchainECDSA or AggchainFEP
     - `initParams`: Only mandatory if consensusContract is AggchainFEP
         - `l2BlockTime`: The time between L2 blocks in seconds
@@ -93,7 +93,6 @@ The deployment output can be found in:
 - `docker/deploymentOutput/create_rollup_output.json`
 - `docker/deploymentOutput/deploy_output.json`
 - `docker/deploymentOutput/genesis.json`
-- `docker/deploymentOutput/genesis_sovereign.json`
 
 To run the docker you can use: `docker run -p 8545:8545 geth-zkevm-contracts:latest`
 
@@ -109,6 +108,6 @@ It's the same docker as before but also deploying an `AggchainECDSA` rollup. Sta
 To create other rollup:
 
 - copy template from `./docker/scripts/v2/create_rollup_parameters_docker-xxxx.json` to `deployment/v2/create_rollup_parameters.json`
-- copy `genesis.json`, `genesis_sovereign.json` and `deploy_ouput.json` (from `docker/deploymentOutput`) to `deployment/v2/`
+- copy `genesis.json` and `deploy_ouput.json` (from `docker/deploymentOutput`) to `deployment/v2/`
 - run `npx hardhat run ./deployment/v2/4_createRollup.ts --network localhost`
 - If you want, you can copy the file that has been generated here (`deployment/v2/create_rollup_output_*.json`) to deployment output folder (`docker/deploymentOutput`)
