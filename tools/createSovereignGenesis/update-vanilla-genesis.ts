@@ -11,9 +11,9 @@ import {
     SUPPORT_BRIDGE_PROXY,
     SUPPORT_TOKEN_WRAPPED_IMPLEMENTATION,
     SUPPORT_TIMELOCK,
-} from '../../../src/constants';
+} from '../../src/constants';
 import { padTo32Bytes, padTo20Bytes } from './deployment-utils';
-import { checkParams } from '../../../src/utils';
+import { checkParams } from '../../src/utils';
 
 function toPaddedHex32(val: string | number | bigint): string {
     return ethers.zeroPadValue(ethers.toBeHex(val), 32);
