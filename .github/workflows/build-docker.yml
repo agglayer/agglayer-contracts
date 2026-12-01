@@ -33,7 +33,7 @@ jobs:
                   version: stable
             - name: Setup docker
               run: |
-                  npm ci
+                  sudo apt-get update && sudo apt-get install --yes libusb-1.0-0-dev libudev-dev && npm ci
             - name: Build docker
               run: npm run docker:contracts
             - name: Test docker
