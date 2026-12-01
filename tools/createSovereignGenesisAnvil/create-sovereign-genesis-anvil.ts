@@ -43,6 +43,15 @@ export function checkGenesisParameters(params: any) {
         'useAggOracleCommittee',
     ]);
 
+    // chainID and rollupID can be numbers or decimal strings (like in create_rollup_parameters.json)
+    ['chainID', 'rollupID'].forEach((name) => {
+        const value = params[name];
+        const isDecimal = typeof value === 'number' || (typeof value === 'string' && /^[0-9]+$/.test(value));
+        if (!isDecimal || !Number.isSafeInteger(Number(value)) || Number(value) <= 0) {
+            throw new Error(`${name} must be a positive integer (number or decimal string)`);
+        }
+    });
+
     if (params.setPreMintAccounts === true) {
         if (!Array.isArray(params.preMintAccounts)) {
             throw new Error('setPreMintAccounts is set to true but missing parameter preMintAccounts');
@@ -188,6 +197,8 @@ export async function main(params: any, genesisBasePath?: string) {
         'WARNING: createSovereignGenesisAnvil has NOT been audited yet. It must be audited before its genesis is used in production.',
     );
     checkGenesisParameters(params);
+    const chainID = Number(params.chainID);
+    const rollupID = Number(params.rollupID);
 
     // L1 contracts
     const rollupManager = (await ethers.getContractFactory('AgglayerManager')).attach(
@@ -224,12 +235,12 @@ export async function main(params: any, genesisBasePath?: string) {
 
     logger.info('Creating the genesis on Anvil');
     const { genesis, outputAddresses, genesisDeployer } = await createGenesisAnvil({
-        chainID: params.chainID,
+        chainID,
         anvilPort: params.anvilPort ?? DEFAULT_ANVIL_PORT,
         bridgeAddress: baseBridge.address,
         gerAddress: baseGer.address,
         bridgeBalance,
-        rollupID: params.rollupID,
+        rollupID,
         ...gasToken,
         bridgeManager: params.bridgeManager,
         sovereignWETHAddress: params.sovereignWETHAddress,
@@ -267,7 +278,7 @@ export async function main(params: any, genesisBasePath?: string) {
     }
 
     // output information
-    const rollupData = await rollupManager.rollupIDToRollupData(params.rollupID);
+    const rollupData = await rollupManager.rollupIDToRollupData(rollupID);
     const totalPreMintedAmount = (params.setPreMintAccounts === true ? params.preMintAccounts : []).reduce(
         (acc: bigint, account: any) => acc + BigInt(account.balance),
         0n,
@@ -281,12 +292,12 @@ export async function main(params: any, genesisBasePath?: string) {
             bridgeAddress,
             globalExitRootManager: await rollupManager.globalExitRootManager(),
             pol: await rollupManager.pol(),
-            rollupData: { rollupID: params.rollupID, rollupAddress: rollupData[0] },
+            rollupData: { rollupID, rollupAddress: rollupData[0] },
         },
         genesisBase: selectedGenesisBase.name,
         ...gasToken,
         gasTokenNetwork: gasToken.gasTokenNetwork.toString(),
-        chainID: params.chainID,
+        chainID,
         bridgeManager: params.bridgeManager,
         sovereignWETHAddress: params.sovereignWETHAddress,
         sovereignWETHAddressIsNotMintable: params.sovereignWETHAddressIsNotMintable,
@@ -323,10 +334,10 @@ export async function main(params: any, genesisBasePath?: string) {
     const dateStr = new Date().toISOString();
     const pathOutputGenesisJson = params.outputGenesisPath
         ? path.join(__dirname, params.outputGenesisPath)
-        : path.join(__dirname, `./genesis-rollupID-${params.rollupID}__${dateStr}.json`);
+        : path.join(__dirname, `./genesis-rollupID-${rollupID}__${dateStr}.json`);
     const pathOutputJson = params.outputPath
         ? path.join(__dirname, params.outputPath)
-        : path.join(__dirname, `./output-rollupID-${params.rollupID}__${dateStr}.json`);
+        : path.join(__dirname, `./output-rollupID-${rollupID}__${dateStr}.json`);
     fs.writeFileSync(pathOutputGenesisJson, JSON.stringify(finalGenesis, null, 2));
     fs.writeFileSync(pathOutputJson, JSON.stringify(outputJson, null, 2));
 

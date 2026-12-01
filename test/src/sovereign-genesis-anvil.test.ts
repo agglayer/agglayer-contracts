@@ -373,5 +373,14 @@ describe('Tool createSovereignGenesisAnvil', function () {
         expect(() =>
             checkGenesisParameters({ ...params, genesisDeployer: params.timelockParameters.adminAddress }),
         ).to.throw('genesisDeployer must not be timelockParameters.adminAddress');
+        // chainID / rollupID as decimal strings, like in create_rollup_parameters.json
+        expect(() => checkGenesisParameters({ ...params, chainID: '2151908', rollupID: '1' })).to.not.throw();
+        expect(() => checkGenesisParameters({ ...params, chainID: '0x20d5e4' })).to.throw(
+            'chainID must be a positive integer',
+        );
+        expect(() => checkGenesisParameters({ ...params, chainID: 0 })).to.throw('chainID must be a positive integer');
+        expect(() => checkGenesisParameters({ ...params, rollupID: 1.5 })).to.throw(
+            'rollupID must be a positive integer',
+        );
     });
 });
