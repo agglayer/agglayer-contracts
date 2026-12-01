@@ -1,4 +1,5 @@
 /* eslint-disable no-await-in-loop, no-restricted-syntax, @typescript-eslint/no-use-before-define */
+// WARNING: this code has NOT been audited yet. It must be audited before its genesis is used in production.
 import { ChildProcess, spawn, spawnSync } from 'child_process';
 import zlib from 'zlib';
 import { expect } from 'chai';

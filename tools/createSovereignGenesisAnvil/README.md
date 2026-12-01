@@ -1,4 +1,4 @@
-> ⚠️ **Warning:** This code has not been audited yet.
+> ⚠️ **Warning:** This code has not been audited yet. It must be audited before a genesis created with it is used in production; until then, use [`createSovereignGenesis`](../createSovereignGenesis/README.md) for production chains.
 
 # Create sovereign genesis (Anvil)
 

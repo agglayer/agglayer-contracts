@@ -1,4 +1,5 @@
 /* eslint-disable no-console */
+// WARNING: this tool has NOT been audited yet. It must be audited before its genesis is used in production.
 // external dependencies
 import path = require('path');
 import fs = require('fs');
@@ -168,6 +169,9 @@ async function getGasTokenInfo(l1Bridge: AgglayerBridge, gasTokenAddress: string
  */
 export async function main(params: any) {
     logger.info('Start create-sovereign-genesis-anvil tool');
+    logger.warn(
+        'WARNING: createSovereignGenesisAnvil has NOT been audited yet. It must be audited before its genesis is used in production.',
+    );
     checkGenesisParameters(params);
 
     // L1 contracts
