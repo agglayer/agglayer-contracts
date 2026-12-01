@@ -36,7 +36,7 @@ npx ts-node tools/auditGenesis/audit-genesis.ts \
 
 - `--l2-rpc`: RPC of the L2 node started from the genesis.
 - `--genesis`: genesis file. Accepted formats: geth `alloc`, a plain `{ [address]: account }` map, or repo-style `{ root, genesis: [...] }`.
-- `--genesis-output`: the `output-rollupID-*.json` file written by [createSovereignGenesis](../createSovereignGenesis/). The tool reads `timelockParameters` and `genesisSCNames` from it.
+- `--genesis-output`: the `output-rollupID-*.json` file written by [createSovereignGenesis](../createSovereignGenesis/) or [createSovereignGenesisAnvil](../createSovereignGenesisAnvil/). The tool reads `timelockParameters` and `genesisSCNames` from it.
 - `--l1-rpc`: L1 RPC, used to inspect the `adminAddress`. Recovering a Safe original setup uses `eth_getLogs`. If the RPC limits the block range, the tool falls back to a binary search of the creation block, which needs an **archive** node.
 
 ### Example
@@ -79,5 +79,5 @@ npx hardhat test test/src/audit-genesis.test.ts
 - The timelock and Safe checks on L2 use the `latest` block.
 - The Safe creation parameters can only be recovered when the factory was called directly. Safes created through a relayer, a multicall or an ERC-4337 EntryPoint are reported as not verifiable.
 - Safes created with `createChainSpecificProxyWithNonce` can not be deployed at the same address on another chain: the audit fails only if the Safe is not on L2 yet.
-- **Limitation:** the bytecode of the genesis contracts (timelock, ProxyAdmin, proxies) is compared with the live L2, not authenticated against trusted compiled artifacts. Always audit a genesis produced by `createSovereignGenesis` from this repository.
-- **Limitation:** the genesis comparison only reads the storage slots listed in the genesis file (contract storage can not be listed over RPC). A slot present in the live L2 genesis but missing from the file (e.g. an extra timelock role member, which emits no event) is not detected. Always audit the genesis file produced by `createSovereignGenesis` for that chain.
+- **Limitation:** the bytecode of the genesis contracts (timelock, ProxyAdmin, proxies) is compared with the live L2, not authenticated against trusted compiled artifacts. Always audit a genesis produced by `createSovereignGenesis` or `createSovereignGenesisAnvil` from this repository.
+- **Limitation:** the genesis comparison only reads the storage slots listed in the genesis file (contract storage can not be listed over RPC). A slot present in the live L2 genesis but missing from the file (e.g. an extra timelock role member, which emits no event) is not detected. Always audit the genesis file produced by `createSovereignGenesis` or `createSovereignGenesisAnvil` for that chain.

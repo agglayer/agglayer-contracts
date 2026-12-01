@@ -23,6 +23,8 @@ import { checkGenesisParameters } from '../../tools/createSovereignGenesisAnvil/
  * Skipped when anvil (Foundry) is not installed.
  */
 const anvilAvailable = spawnSync('anvil', ['--version']).status === 0;
+const REPO_ROOT = path.join(__dirname, '../..');
+const L1_CHAIN_ID = 1337;
 const GENESIS_BASE = path.join(__dirname, '../../tools/createSovereignGenesis/genesis-base/mainnet.json');
 const FORKS = [
     'homesteadBlock',
@@ -97,22 +99,26 @@ describe('Tool createSovereignGenesisAnvil', function () {
     }
 
     /**
-     * Boot a new Anvil L2 from a geth alloc
+     * Boot a new Anvil node: from a geth alloc (L2) or empty (L1)
      */
     async function bootL2(alloc: any, chainId: number): Promise<ethers.JsonRpcProvider> {
         const port = nextPort;
         nextPort += 1;
-        const genesisPath = path.join(tmpDir, `genesis-${port}.json`);
-        fs.writeFileSync(
-            genesisPath,
-            JSON.stringify({
-                config: { chainId, ...Object.fromEntries(FORKS.map((fork) => [fork, 0])) },
-                gasLimit: '0x1c9c380',
-                difficulty: '0x0',
-                alloc,
-            }),
-        );
-        anvils.push(spawn('anvil', ['--port', String(port), '--init', genesisPath, '--silent'], { stdio: 'ignore' }));
+        let anvilArgs = ['--port', String(port), '--chain-id', String(chainId), '--silent'];
+        if (alloc !== undefined) {
+            const genesisPath = path.join(tmpDir, `genesis-${port}.json`);
+            fs.writeFileSync(
+                genesisPath,
+                JSON.stringify({
+                    config: { chainId, ...Object.fromEntries(FORKS.map((fork) => [fork, 0])) },
+                    gasLimit: '0x1c9c380',
+                    difficulty: '0x0',
+                    alloc,
+                }),
+            );
+            anvilArgs = ['--port', String(port), '--init', genesisPath, '--silent'];
+        }
+        anvils.push(spawn('anvil', anvilArgs, { stdio: 'ignore' }));
         const provider = new ethers.JsonRpcProvider(`http://127.0.0.1:${port}`, chainId, { staticNetwork: true });
         provider.pollingInterval = 100;
         for (let i = 0; i < 100; i++) {
@@ -201,6 +207,61 @@ describe('Tool createSovereignGenesisAnvil', function () {
         expect((await tx.wait()).status).to.equal(1);
         expect(await bridge.depositCount()).to.equal(1);
         expect(await ger.lastRollupExitRoot()).to.not.equal(ethers.ZeroHash);
+    });
+
+    it('passes tools/auditGenesis', async () => {
+        const params = buildParams(1003);
+        const { genesis } = await createGenesisAnvil(params);
+        const finalGenesis = addSAFEBytecode(genesis);
+        const genesisSCNames: Record<string, string> = {};
+        finalGenesis.genesis.forEach((obj: any) => {
+            if (obj.bytecode !== undefined) {
+                genesisSCNames[obj.contractName] = obj.address;
+            }
+        });
+        const files = { alloc: path.join(tmpDir, 'audit-alloc.json'), output: path.join(tmpDir, 'audit-output.json') };
+        const alloc = formatGenesis(finalGenesis, 'geth');
+        fs.writeFileSync(files.alloc, JSON.stringify(alloc));
+        fs.writeFileSync(
+            files.output,
+            JSON.stringify({
+                chainID: params.chainID,
+                l1ChainID: L1_CHAIN_ID,
+                genesisSCNames,
+                timelockParameters: params.timelockParameters,
+            }),
+        );
+        const l2 = await bootL2(alloc, params.chainID);
+        const l1 = await bootL2(undefined, L1_CHAIN_ID);
+
+        const res = spawnSync(
+            'npx',
+            [
+                'ts-node',
+                '--transpile-only',
+                path.join(REPO_ROOT, 'tools/auditGenesis/audit-genesis.ts'),
+                '--l2-rpc',
+                (l2 as any)._getConnection().url,
+                '--genesis',
+                files.alloc,
+                '--genesis-output',
+                files.output,
+                '--l1-rpc',
+                (l1 as any)._getConnection().url,
+            ],
+            { cwd: REPO_ROOT, encoding: 'utf8', timeout: 300000 },
+        );
+        // eslint-disable-next-line no-control-regex
+        const out = `${res.stdout}${res.stderr}`.replace(/\x1b\[[0-9;]*m/g, '');
+        const report = out.match(/Report saved at: (.*)/);
+        if (report !== null) {
+            fs.rmSync(report[1].trim(), { force: true });
+        }
+        expect(res.status, out).to.equal(0);
+        expect(out.split('\n').filter((line) => line.startsWith('[FAIL]'))).to.deep.equal([]);
+        expect(out).to.include('Genesis timelock storage is exactly the expected one');
+        expect(out).to.include('upgradeable proxies are administered by their expected admin');
+        expect(out).to.include('owner at genesis is the timelock');
     });
 
     it('creates a genesis with a gas token and the AggOracleCommittee', async () => {
