@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { ethers, upgrades } from 'hardhat';
-import { MTBridge, mtBridgeUtils } from '@0xpolygonhermez/zkevm-commonjs';
+import { MTBridge, mtBridgeUtils } from '../../src/mt-bridge';
 import { ERC20PermitMock, PolygonZkEVMGlobalExitRoot, AgglayerBridge, BridgeLib } from '../../typechain-types';
 import {
     createPermitSignature,

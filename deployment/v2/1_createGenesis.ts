@@ -7,7 +7,6 @@ import fs = require('fs');
 import * as dotenv from 'dotenv';
 import yargs from 'yargs/yargs';
 import { ethers, upgrades } from 'hardhat';
-import { MemDB, ZkEVMDB, getPoseidon, smtUtils } from '@0xpolygonhermez/zkevm-commonjs';
 import { deployPolygonZkEVMDeployer, create2Deployment, getAddressInfo } from '../helpers/deployment-helpers';
 import { ProxyAdmin } from '../../typechain-types';
 import { GENESIS_CONTRACT_NAMES } from '../../src/constants';
@@ -460,30 +459,10 @@ async function main() {
         genesis[genesis.length - 1].balance = '100000000000000000000000';
     }
 
-    // calculate root
-    const poseidon = await getPoseidon();
-    const { F } = poseidon;
-    const db = new MemDB(F);
-    const genesisRoot = [F.zero, F.zero, F.zero, F.zero];
-    const accHashInput = [F.zero, F.zero, F.zero, F.zero];
-    const defaultChainId = 1000;
-
-    const zkEVMDB = await ZkEVMDB.newZkEVM(
-        db,
-        poseidon,
-        genesisRoot,
-        accHashInput,
-        genesis,
-        null,
-        null,
-        defaultChainId,
-    );
-
     fs.writeFileSync(
         pathOutputJson,
         JSON.stringify(
             {
-                root: smtUtils.h4toString(zkEVMDB.stateRoot),
                 genesis,
             },
             null,

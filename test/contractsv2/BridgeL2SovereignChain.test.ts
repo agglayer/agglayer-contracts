@@ -3,7 +3,7 @@
 /* eslint-disable no-restricted-syntax */
 import { expect } from 'chai';
 import { ethers, upgrades } from 'hardhat';
-import { MTBridge, mtBridgeUtils } from '@0xpolygonhermez/zkevm-commonjs';
+import { MTBridge, mtBridgeUtils } from '../../src/mt-bridge';
 import { ERC20PermitMock, AgglayerGERL2, AgglayerBridgeL2, TokenWrapped } from '../../typechain-types';
 import { computeWrappedTokenProxyAddress, claimBeforeBridge } from './helpers/helpers-sovereign-bridge';
 import { calculateGlobalExitRoot, valueToStorageBytes, computeGlobalIndex } from '../../src/utils';

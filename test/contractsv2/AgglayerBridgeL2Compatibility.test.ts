@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import hre, { artifacts, ethers, upgrades } from 'hardhat';
-import { MTBridge, mtBridgeUtils } from '@0xpolygonhermez/zkevm-commonjs';
+import { MTBridge, mtBridgeUtils } from '../../src/mt-bridge';
 import { assertCompatibleStorage } from '../../tools/bridgeCompatibility/storageLayout';
 import {
     assertExpectedBridgeL2Abi,

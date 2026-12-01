@@ -2,7 +2,7 @@
 /* eslint-disable no-plusplus, no-await-in-loop */
 import { expect } from 'chai';
 import { ethers, upgrades } from 'hardhat';
-import { MTBridge, mtBridgeUtils } from '@0xpolygonhermez/zkevm-commonjs';
+import { MTBridge, mtBridgeUtils } from '../../src/mt-bridge';
 import {
     PolygonZkEVMBridgeV2Pessimistic,
     AgglayerBridgeL2FromEtrog,

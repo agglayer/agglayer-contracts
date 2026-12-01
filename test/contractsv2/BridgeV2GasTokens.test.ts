@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { ethers, upgrades } from 'hardhat';
 import { setBalance } from '@nomicfoundation/hardhat-network-helpers';
-import { MTBridge, mtBridgeUtils } from '@0xpolygonhermez/zkevm-commonjs';
+import { MTBridge, mtBridgeUtils } from '../../src/mt-bridge';
 import { computeWrappedTokenProxyAddress } from './helpers/helpers-sovereign-bridge';
 import { ERC20PermitMock, PolygonZkEVMGlobalExitRoot, AgglayerBridge, TokenWrapped } from '../../typechain-types';
 import { calculateGlobalExitRoot, computeGlobalIndex } from '../../src/utils';

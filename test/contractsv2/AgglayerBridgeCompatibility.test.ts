@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { artifacts, ethers, upgrades } from 'hardhat';
-import { MTBridge, mtBridgeUtils } from '@0xpolygonhermez/zkevm-commonjs';
+import { MTBridge, mtBridgeUtils } from '../../src/mt-bridge';
 import { AgglayerBridge } from '../../typechain-types';
 import { ProxyAdmin } from '../../typechain-types/@openzeppelin/contracts4/proxy/transparent';
 import { assertCompatibleStorage } from '../../tools/bridgeCompatibility/storageLayout';

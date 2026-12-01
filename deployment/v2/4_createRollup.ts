@@ -17,11 +17,6 @@ import deployOutput from './deploy_output.json';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
-const pathGenesis = path.join(__dirname, './genesis.json');
-
-// eslint-disable-next-line import/no-dynamic-require, @typescript-eslint/no-var-requires
-const genesis = require(pathGenesis);
-
 const dateStr = new Date().toISOString();
 const pathOutputJson = path.join(__dirname, `./create_rollup_output_${dateStr}.json`);
 
@@ -396,7 +391,6 @@ async function main() {
     );
 
     // The sovereign genesis is not created here: once the rollup is created, create it with `tools/createSovereignGenesisAnvil`
-    outputJson.genesis = genesis.root;
     outputJson.createRollupBlockNumber = blockDeploymentRollup.number;
     outputJson.rollupAddress = newZKEVMAddress;
     outputJson.verifierAddress = verifierAddress;

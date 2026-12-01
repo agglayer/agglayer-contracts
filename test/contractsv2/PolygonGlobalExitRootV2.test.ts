@@ -1,7 +1,7 @@
 /* eslint-disable no-plusplus, no-await-in-loop */
 import { expect } from 'chai';
 import { ethers, upgrades } from 'hardhat';
-import { MTBridge } from '@0xpolygonhermez/zkevm-commonjs';
+import { MTBridge } from '../../src/mt-bridge';
 import { PolygonZkEVMGlobalExitRoot, AgglayerGER } from '../../typechain-types';
 import { calculateGlobalExitRoot, calculateGlobalExitRootLeaf } from '../../src/utils';
 

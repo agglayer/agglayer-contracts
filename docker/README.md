@@ -107,6 +107,6 @@ It's the same docker as before but also deploying an `AggchainECDSA` rollup. Sta
 To create other rollup:
 
 - copy template from `./docker/scripts/v2/create_rollup_parameters_docker-xxxx.json` to `deployment/v2/create_rollup_parameters.json`
-- copy `genesis.json` and `deploy_ouput.json` (from `docker/deploymentOutput`) to `deployment/v2/`
+- copy `deploy_ouput.json` (from `docker/deploymentOutput`) to `deployment/v2/`
 - run `npx hardhat run ./deployment/v2/4_createRollup.ts --network localhost`
 - If you want, you can copy the file that has been generated here (`deployment/v2/create_rollup_output_*.json`) to deployment output folder (`docker/deploymentOutput`)

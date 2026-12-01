@@ -2,7 +2,8 @@
 import { expect } from 'chai';
 import { ethers, upgrades } from 'hardhat';
 import { takeSnapshot } from '@nomicfoundation/hardhat-network-helpers';
-import { processorUtils, MTBridge, mtBridgeUtils } from '@0xpolygonhermez/zkevm-commonjs';
+import { MTBridge, mtBridgeUtils } from '../../../src/mt-bridge';
+import * as processorUtils from '../../../src/batch-tx-utils';
 import { PolygonZkEVMGlobalExitRoot, AgglayerBridge, ClaimCompressor, BridgeReceiverMock } from '../../typechain-types';
 import { calculateGlobalExitRoot, computeGlobalIndex } from '../../../src/utils';
 
