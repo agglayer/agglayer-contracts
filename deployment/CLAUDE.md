@@ -12,7 +12,7 @@ Scripts run in order:
 
 3. **`3_deployContracts.ts`** -- Deploys all core contracts (AgglayerManager, AgglayerBridge, AgglayerGER, AgglayerGateway, AgglayerTimelock, etc.) using deterministic addresses via the deployer.
 
-4. **`4_createRollup.ts`** -- Creates the first rollup with the specified consensus type.
+4. **`4_createRollup.ts`** -- Creates the first rollup with the specified consensus type. It does not create the L2 genesis: use `tools/createSovereignGenesisAnvil` afterwards.
 
 ## Config Files
 
@@ -42,7 +42,6 @@ Both live in `deployment/v2/` (copy from `.example` files):
 - `adminZkEVM`: rollup admin
 - `gasTokenAddress`: native gas token (0x0 for ETH)
 - `programVKey`: must be bytes32(0)
-- `isVanillaClient`: flag for sovereign chains (their genesis is created afterwards with `tools/createSovereignGenesisAnvil`)
 - `aggchainParams`: for AggchainECDSA/AggchainFEP (see deployment/v2/README.md for full details)
 
 **Optional params** (both files): `deployerPvtKey`, `maxFeePerGas`, `maxPriorityFeePerGas`, `multiplierGas`

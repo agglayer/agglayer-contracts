@@ -58,7 +58,6 @@ You can change the deployment `mnemonic` creating a `.env` file in the project r
 - `maxPriorityFeePerGas(optional)`: string, Set `maxPriorityFeePerGas`, must define as well `maxFeePerGas` to use it
 - `multiplierGas(optional)`: number, Gas multiplier with 3 decimals. If `maxFeePerGas` and `maxPriorityFeePerGas` are set, this will not take effect
 - `programVKey`: program key for pessimistic consensus
-- `isVanillaClient`: Flag for vanilla/sovereign clients handling (their genesis is created with `tools/createSovereignGenesisAnvil`)
 - `aggchainParams`: Only mandatory if consensusContract is AggchainECDSA or AggchainFEP
     - `initParams`: Only mandatory if consensusContract is AggchainFEP
         - `l2BlockTime`: The time between L2 blocks in seconds

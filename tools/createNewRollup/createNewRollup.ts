@@ -5,7 +5,6 @@ import path = require('path');
 import fs = require('fs');
 import * as dotenv from 'dotenv';
 import { ethers, upgrades } from 'hardhat';
-import { processorUtils, Constants } from '@0xpolygonhermez/zkevm-commonjs';
 import { VerifierType } from '../../src/pessimistic-utils';
 import { genOperation, transactionTypes, convertBigIntsToNumbers } from '../utils';
 import { AGGCHAIN_CONTRACT_NAMES, encodeInitAggchainManager } from '../../src/utils-common-aggchain';
@@ -60,7 +59,7 @@ async function main() {
     });
 
     // trustedSequencerURL, networkName and rollupAdminAddress are set later by the aggchain manager (initializeRollup tool)
-    const { trustedSequencer, chainID, consensusContractName, isVanillaClient } = createRollupParameters;
+    const { chainID, consensusContractName } = createRollupParameters;
 
     // Check supported consensus is correct
     // Only aggchains (VerifierType.ALGateway) can be created: StateTransition and Pessimistic consensus are deprecated
@@ -125,14 +124,6 @@ async function main() {
         createRollupParameters.rollupManagerAddress,
     ) as AgglayerManager;
 
-    // Load global exit root manager
-    const globalExitRootManagerFactory = await ethers.getContractFactory('AgglayerGER', deployer);
-    const globalExitRootManagerAddress = await rollupManagerContract.globalExitRootManager();
-    const globalExitRootManagerContract = globalExitRootManagerFactory.attach(
-        globalExitRootManagerAddress,
-    ) as AgglayerManager;
-
-    const polygonConsensusFactory = (await ethers.getContractFactory(consensusContractName, deployer)) as any;
     // Check chainID
     let rollupID = await rollupManagerContract.chainIDToRollupID(chainID);
     if (Number(rollupID) !== 0) {
@@ -154,7 +145,6 @@ async function main() {
         from: rollupManagerContract.target as string,
         nonce,
     });
-    let batchData = {};
     // Populate output json
     outputJson.consensusContractName = consensusContractName;
     outputJson.rollupAddress = createdRollupAddress;
@@ -265,12 +255,6 @@ async function main() {
         const receipt = (await txDeployRollup.wait()) as any;
         const blockDeploymentRollup = await receipt?.getBlock();
 
-        batchData = {
-            timestamp: blockDeploymentRollup.timestamp,
-            l1BlockNumber: blockDeploymentRollup.number,
-            l1BlockHash: blockDeploymentRollup.hash,
-            l1ParentHash: blockDeploymentRollup.parentHash,
-        };
         outputJson.createRollupBlockNumber = blockDeploymentRollup.number;
         logger.info('#######################\n');
         logger.info(
@@ -286,10 +270,7 @@ async function main() {
     // Update rollupId
     rollupID = await rollupManagerContract.chainIDToRollupID(chainID);
 
-    let gasTokenAddress;
-    let gasTokenNetwork;
-    let gasTokenMetadata;
-
+    // Check the gas token: an ERC20 must be deployed at its address
     // Get bridge instance
     const bridgeFactory = await ethers.getContractFactory('AgglayerBridge', deployer);
     const bridgeContractAddress = await rollupManagerContract.bridgeAddress();
@@ -299,7 +280,7 @@ async function main() {
         createRollupParameters.gasTokenAddress !== ethers.ZeroAddress
     ) {
         // Get token metadata
-        gasTokenMetadata = await rollupBridgeContract.getTokenMetadata(createRollupParameters.gasTokenAddress);
+        const gasTokenMetadata = await rollupBridgeContract.getTokenMetadata(createRollupParameters.gasTokenAddress);
         outputJson.gasTokenMetadata = gasTokenMetadata;
         // If gas token metadata includes `0x124e4f545f56414c49445f454e434f44494e47 (NOT_VALID_ENCODING)` means there is no erc20 token deployed at the selected gas token network
         if (gasTokenMetadata.includes('124e4f545f56414c49445f454e434f44494e47')) {
@@ -307,80 +288,9 @@ async function main() {
                 `Invalid gas token address, no ERC20 token deployed at the selected gas token network ${createRollupParameters.gasTokenAddress}`,
             );
         }
-        const wrappedData = await rollupBridgeContract.wrappedTokenToTokenInfo(createRollupParameters.gasTokenAddress);
-        if (wrappedData.originNetwork !== 0n) {
-            // Wrapped token
-            gasTokenAddress = wrappedData.originTokenAddress;
-            gasTokenNetwork = wrappedData.originNetwork;
-        } else {
-            // Mainnet token
-            gasTokenAddress = createRollupParameters.gasTokenAddress;
-            gasTokenNetwork = 0n;
-        }
-    } else {
-        gasTokenAddress = ethers.ZeroAddress;
-        gasTokenNetwork = 0;
-        gasTokenMetadata = '0x';
     }
 
-    /**
-    Vanilla clients: the sovereign genesis (bridge & global exit root manager deployed and initialized) is not created here,
-    create it with `tools/createSovereignGenesisAnvil` once the rollup is created.
-    Non vanilla AggchainECDSAMultisig rollups: an "initialization batch" that initializes the bridge is injected.
-    */
-    if (!isVanillaClient && consensusContractName === AGGCHAIN_CONTRACT_NAMES.ECDSA) {
-        logger.info('Non vanilla AggchainECDSAMultisig rollup detected, injecting initialization batch...');
-        // Add the first batch of the created rollup
-        const newPessimisticRollup = (await polygonConsensusFactory.attach(createdRollupAddress)) as any;
-
-        // Get last GER
-        const lastGER = await globalExitRootManagerContract.getLastGlobalExitRoot();
-
-        const dataInjectedTx = await rollupBridgeContract.interface.encodeFunctionData(
-            'initialize(uint32,address,uint32,address,address,bytes)',
-            [
-                rollupID,
-                gasTokenAddress,
-                gasTokenNetwork,
-                Constants.ADDRESS_GLOBAL_EXIT_ROOT_MANAGER_L2, // Global exit root address on L2
-                ethers.ZeroAddress, // Rollup manager on L2 does not exist
-                gasTokenMetadata as any,
-            ],
-        );
-
-        // check maximum length is 65535
-        if ((dataInjectedTx.length - 2) / 2 > 0xffff) {
-            // throw error
-            throw new Error(`HugeTokenMetadataNotSupported`);
-        }
-
-        const injectedTx = {
-            type: 0, // force ethers to parse it as a legacy transaction
-            chainId: 0, // force ethers to parse it as a pre-EIP155 transaction
-            to: await newPessimisticRollup.bridgeAddress(),
-            value: 0,
-            gasPrice: 0,
-            gasLimit: 30000000,
-            nonce: 0,
-            data: dataInjectedTx,
-            signature: {
-                v: '0x1b',
-                r: '0x00000000000000000000000000000000000000000000000000000005ca1ab1e0',
-                s: '0x000000000000000000000000000000000000000000000000000000005ca1ab1e',
-            },
-        };
-
-        // serialize transactions
-        const txObject = ethers.Transaction.from(injectedTx);
-
-        const customData = processorUtils.rawTxToCustomRawTx(txObject.serialized);
-        batchData = Object.assign(batchData, {
-            batchL2Data: customData,
-            globalExitRoot: lastGER,
-            sequencer: trustedSequencer,
-        });
-    }
-    outputJson.firstBatchData = batchData;
+    // The sovereign genesis is not created here: once the rollup is created, create it with `tools/createSovereignGenesisAnvil`
     outputJson.rollupID = Number(rollupID);
 
     fs.writeFileSync(destPath, JSON.stringify(outputJson, null, 1));

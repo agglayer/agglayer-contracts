@@ -75,6 +75,8 @@ A new folder will be created with the following name `deployments/${network}_$(d
 
 ## create_rollup_parameters.json
 
+`4_createRollup.ts` does not create the L2 genesis of the rollup: once the rollup is created, create it with [`createSovereignGenesisAnvil`](../../tools/createSovereignGenesisAnvil/README.md).
+
 - `trustedSequencerURL`: string, trustedSequencer URL
 - `networkName`: string, networkName
 - `description`: string, Description of the new rollup type
@@ -85,7 +87,6 @@ A new folder will be created with the following name `deployments/${network}_$(d
 - `consensusContract`: select between consensus contract. Supported: `["AggchainECDSA", "AggchainFEP"]`. StateTransition (`PolygonZkEVMEtrog`, `PolygonValidiumEtrog`) and `PolygonPessimisticConsensus` rollups can no longer be created since AgglayerManager v2.0.0.
 - `gasTokenAddress`: address, Gas token address, empty or address(0) for ether
 - `programVKey`: must be bytes32(0) for aggchains.
-- `isVanillaClient`: Flag for vanilla/sovereign clients handling. The sovereign genesis is not created by this script: once the rollup is created, create it with [`createSovereignGenesisAnvil`](../../tools/createSovereignGenesisAnvil/README.md)
 - `aggchainParams`: mandatory
     - `aggchainManager`: Address that manages all the functionalities related to the aggchain
     - `aggchainManagerPvtKey`: (Optional) Private key for the aggchainManager account. If provided, will be used to sign transactions. If empty, will use deployer.

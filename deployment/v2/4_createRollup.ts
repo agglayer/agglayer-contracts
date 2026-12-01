@@ -6,7 +6,6 @@ import fs = require('fs');
 
 import * as dotenv from 'dotenv';
 import { ethers, upgrades } from 'hardhat';
-import { processorUtils, Constants } from '@0xpolygonhermez/zkevm-commonjs';
 import '../helpers/utils';
 
 import * as utilsFEP from '../../src/utils-aggchain-FEP';
@@ -61,7 +60,6 @@ async function main() {
         adminZkEVM,
         forkID,
         consensusContract,
-        isVanillaClient,
         programVKey,
     } = createRollupParameters;
 
@@ -72,10 +70,7 @@ async function main() {
         throw new Error(`Consensus contract not supported, supported contracts are: ${arraySupportedAggchains}`);
     }
 
-    // if consensusContract is AggchainFEP, check isVanillaClient === true
-    if (utilsAggchain.AGGCHAIN_CONTRACT_NAMES.FEP === consensusContract && !isVanillaClient) {
-        throw new Error(`Consensus contract ${consensusContract} requires isVanillaClient === true`);
-    } else if (programVKey !== ethers.ZeroHash) {
+    if (programVKey !== ethers.ZeroHash) {
         throw new Error(`Consensus contract ${consensusContract} requires programVKey === bytes32(0)`);
     }
 
@@ -136,12 +131,6 @@ async function main() {
         deployOutput.polygonRollupManagerAddress,
     ) as AgglayerManager;
 
-    // Load global exit root manager
-    const globalExitRootManagerFactory = await ethers.getContractFactory('AgglayerGER', deployer);
-    const globalExitRootManagerContract = globalExitRootManagerFactory.attach(
-        deployOutput.polygonZkEVMGlobalExitRootAddress,
-    ) as AgglayerGER;
-
     if ((await rollupManagerContract.hasRole(DEFAULT_ADMIN_ROLE, deployer.address)) === false) {
         throw new Error(
             `Deployer does not have admin role. Use the test flag on deploy_parameters if this is a test deployment`,
@@ -170,7 +159,6 @@ async function main() {
     await PolygonconsensusContract.waitForDeployment();
 
     let gasTokenAddress;
-    let gasTokenNetwork;
     let gasTokenMetadata;
 
     // Get bridge instance
@@ -197,15 +185,12 @@ async function main() {
         if (wrappedData.originNetwork !== 0n) {
             // Wrapped token
             gasTokenAddress = wrappedData.originTokenAddress;
-            gasTokenNetwork = wrappedData.originNetwork;
         } else {
             // Mainnet token
             gasTokenAddress = createRollupParameters.gasTokenAddress;
-            gasTokenNetwork = 0n;
         }
     } else {
         gasTokenAddress = ethers.ZeroAddress;
-        gasTokenNetwork = 0;
         gasTokenMetadata = '0x';
     }
     outputJson.gasTokenAddress = gasTokenAddress;
@@ -410,68 +395,7 @@ async function main() {
         PolygonconsensusContract.target,
     );
 
-    let batchData = '';
-    /**
-        Vanilla clients: the sovereign genesis (bridge & global exit root manager deployed and initialized) is not created
-        here, create it with `tools/createSovereignGenesisAnvil` once the rollup is created.
-        Non vanilla AggchainECDSAMultisig rollups: an "initialization batch" that initializes the bridge is injected.
-     */
-    if (!isVanillaClient && consensusContract === utilsAggchain.AGGCHAIN_CONTRACT_NAMES.ECDSA) {
-        // Add the first batch of the created rollup
-        const newZKEVMContract = (await PolygonconsensusFactory.attach(newZKEVMAddress)) as any;
-
-        // Get last GER
-        const lastGER = await globalExitRootManagerContract.getLastGlobalExitRoot();
-
-        const dataInjectedTx = await polygonZkEVMBridgeContract.interface.encodeFunctionData(
-            'initialize(uint32,address,uint32,address,address,bytes)',
-            [
-                rollupID,
-                gasTokenAddress,
-                gasTokenNetwork,
-                Constants.ADDRESS_GLOBAL_EXIT_ROOT_MANAGER_L2, // Global exit root address on L2
-                ethers.ZeroAddress, // Rollup manager on L2 does not exist
-                gasTokenMetadata as any,
-            ],
-        );
-
-        // check maximum length is 65535
-        if ((dataInjectedTx.length - 2) / 2 > 0xffff) {
-            // throw error
-            throw new Error(`HugeTokenMetadataNotSupported`);
-        }
-
-        const injectedTx = {
-            type: 0, // force ethers to parse it as a legacy transaction
-            chainId: 0, // force ethers to parse it as a pre-EIP155 transaction
-            to: await newZKEVMContract.bridgeAddress(),
-            value: 0,
-            gasPrice: 0,
-            gasLimit: 30000000,
-            nonce: 0,
-            data: dataInjectedTx,
-            signature: {
-                v: '0x1b',
-                r: '0x00000000000000000000000000000000000000000000000000000005ca1ab1e0',
-                s: '0x000000000000000000000000000000000000000000000000000000005ca1ab1e',
-            },
-        };
-
-        // serialize transactions
-        const txObject = ethers.Transaction.from(injectedTx);
-
-        const customData = processorUtils.rawTxToCustomRawTx(txObject.serialized);
-        batchData = {
-            batchL2Data: customData,
-            globalExitRoot: lastGER,
-            timestamp: blockDeploymentRollup.timestamp,
-            sequencer: trustedSequencer,
-            l1BlockNumber: blockDeploymentRollup.number,
-            l1BlockHash: blockDeploymentRollup.hash,
-            l1ParentHash: blockDeploymentRollup.parentHash,
-        };
-    }
-    outputJson.firstBatchData = batchData;
+    // The sovereign genesis is not created here: once the rollup is created, create it with `tools/createSovereignGenesisAnvil`
     outputJson.genesis = genesis.root;
     outputJson.createRollupBlockNumber = blockDeploymentRollup.number;
     outputJson.rollupAddress = newZKEVMAddress;

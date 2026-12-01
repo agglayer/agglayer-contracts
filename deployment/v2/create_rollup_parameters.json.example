@@ -14,7 +14,6 @@
     "maxPriorityFeePerGas": "",
     "multiplierGas": "",
     "programVKey": "0x0000000000000000000000000000000000000000000000000000000000000000",
-    "isVanillaClient": true,
  "aggchainParams": {
   "aggchainManager": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
   "aggchainManagerPvtKey": "",

@@ -40,7 +40,6 @@ cp ./tools/createNewRollup/create_new_rollup.json.example ./tools/createNewRollu
     - `timelockSalt(optional)`: timelock salt, only required on timelock type
     -   `rollupManagerAddress`: Address of deployed rollupManager contract
     -   `rollupTypeId`: The id of the rollup type of the rollup to deploy. It must be an ALGateway rollup type. WARNING: the type must match with the `consensusContractName`. Example: if the type is AggchainFEP, the contract name has to be `AggchainFEP`
-    -   `isVanillaClient`: Flag for vanilla/sovereign clients handling. If `false` and the consensus is `AggchainECDSAMultisig`, the bridge initialization batch is added to the output
     - `aggchainParams`:
         -   `aggchainManager`: Address that manages all the functionalities related to the aggchain
 
