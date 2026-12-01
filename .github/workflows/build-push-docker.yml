@@ -75,6 +75,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Install Foundry (anvil, used by deployment/v2/5_createSovereignGenesis.ts)
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+
       - name: Build docker
         run: npm run docker:contracts
       - name: Build and push by digest

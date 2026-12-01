@@ -75,7 +75,7 @@ A new folder will be created with the following name `deployments/${network}_$(d
 
 ## create_rollup_parameters.json
 
-`4_createRollup.ts` does not create the L2 genesis of the rollup: once the rollup is created, create it with [`createSovereignGenesisAnvil`](../../tools/createSovereignGenesisAnvil/README.md).
+`4_createRollup.ts` does not create the L2 genesis of the rollup: once the rollup is created, create it with `5_createSovereignGenesis.ts` (see below).
 
 - `trustedSequencerURL`: string, trustedSequencer URL
 - `networkName`: string, networkName
@@ -114,6 +114,23 @@ A new folder will be created with the following name `deployments/${network}_$(d
 - `maxFeePerGas`: string, Set `maxFeePerGas`, must define as well `maxPriorityFeePerGas` to use it
 - `maxPriorityFeePerGas`: string, Set `maxPriorityFeePerGas`, must define as well `maxFeePerGas` to use it
 - `multiplierGas`: number, Gas multiplier with 3 decimals. If `maxFeePerGas` and `maxPriorityFeePerGas` are set, this will not take effect
+
+## 5_createSovereignGenesis.ts
+
+Creates the sovereign genesis of the rollup created by `4_createRollup.ts`, with [`createSovereignGenesisAnvil`](../../tools/createSovereignGenesisAnvil/README.md) (> **not audited yet**). Anvil >= 1.4.0 (Foundry) must be installed.
+
+```
+cp create_genesis_parameters.json.example create_genesis_parameters.json
+npx hardhat run deployment/v2/5_createSovereignGenesis.ts --network <network>
+```
+
+- `create_genesis_parameters.json`: the `createSovereignGenesisAnvil` parameters (`bridgeManager`, `sovereignWETHAddress`, `sovereignWETHAddressIsNotMintable`, `globalExitRootUpdater`, `globalExitRootRemover`, `emergencyBridgePauser`, `emergencyBridgeUnpauser`, `proxiedTokensManager`, `setPreMintAccounts`, `preMintAccounts`, `setTimelockParameters`, `timelockParameters`, `useAggOracleCommittee`, AggOracleCommittee parameters, optional `genesisDeployer`, `anvilPort`, `formatGenesis`)
+- Taken from the deployment (any value in `create_genesis_parameters.json` is overwritten):
+    - `rollupManagerAddress`: `deploy_output.json`
+    - `chainID`: `create_rollup_parameters.json`
+    - `rollupID`, `gasTokenAddress`: `create_rollup_output_*.json` (there must be only one)
+    - genesis base: `genesis.json` (`1_createGenesis.ts`)
+- Outputs: `genesis_sovereign.json` (genesis) and `create_genesis_output.json` (parameters, contract addresses)
 
 ## Notes
 

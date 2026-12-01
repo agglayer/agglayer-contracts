@@ -37,8 +37,13 @@ node docker/scripts/fund-accounts.ts
 cp docker/scripts/v2/deploy_parameters_docker.json deployment/v2/deploy_parameters.json
 cp docker/scripts/v2/create_rollup_parameters_docker.json deployment/v2/create_rollup_parameters.json
 npm run deploy:testnet:v2:localhost
+# create the sovereign genesis of the rollup (tools/createSovereignGenesisAnvil, needs anvil)
+cp docker/scripts/v2/create_genesis_parameters_docker.json deployment/v2/create_genesis_parameters.json
+npx hardhat run deployment/v2/5_createSovereignGenesis.ts --network localhost
 rm -rf docker/deploymentOutput
 mkdir docker/deploymentOutput
+mv deployment/v2/genesis_sovereign.json docker/deploymentOutput
+mv deployment/v2/create_genesis_output.json docker/deploymentOutput
 mv deployment/v2/deploy_output.json docker/deploymentOutput
 mv deployment/v2/genesis.json docker/deploymentOutput
 mv deployment/v2/create_rollup_output_* docker/deploymentOutput/create_rollup_output.json

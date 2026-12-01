@@ -390,7 +390,7 @@ async function main() {
         PolygonconsensusContract.target,
     );
 
-    // The sovereign genesis is not created here: once the rollup is created, create it with `tools/createSovereignGenesisAnvil`
+    // The sovereign genesis is not created here: once the rollup is created, create it with `5_createSovereignGenesis.ts` (tools/createSovereignGenesisAnvil)
     outputJson.createRollupBlockNumber = blockDeploymentRollup.number;
     outputJson.rollupAddress = newZKEVMAddress;
     outputJson.verifierAddress = verifierAddress;

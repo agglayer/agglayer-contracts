@@ -22,6 +22,9 @@ docker/gethData/
 typechain-types/
 create_rollup_parameters.json
 create_rollup_output_*
+create_genesis_parameters.json
+genesis_sovereign.json
+create_genesis_output.json
 dependencies/
 lcov.info
 

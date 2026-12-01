@@ -26,6 +26,24 @@ const createRollupOutput = JSON.parse(
 const { rollupAddress } = createRollupOutput;
 
 describe('Docker build tests Contract', () => {
+    it('should check the sovereign genesis (5_createSovereignGenesis)', async () => {
+        const genesisSovereign = JSON.parse(
+            fs.readFileSync(path.join(__dirname, './deploymentOutput/genesis_sovereign.json'), 'utf8'),
+        );
+        const createGenesisOutput = JSON.parse(
+            fs.readFileSync(path.join(__dirname, './deploymentOutput/create_genesis_output.json'), 'utf8'),
+        );
+        expect(createGenesisOutput.rollupManagerAddress).to.equal(polygonRollupManagerAddress);
+        expect(createGenesisOutput.RollupManagerInfo.rollupData.rollupID).to.equal(Number(createRollupOutput.rollupID));
+        expect(createGenesisOutput.chainID).to.equal(1001);
+        // the L2 bridge proxy keeps the L1 bridge address and holds ETH
+        const bridgeProxy = genesisSovereign.genesis.find((obj: any) => obj.contractName === 'AgglayerBridgeL2 proxy');
+        expect(bridgeProxy.address).to.equal(polygonZkEVMBridgeAddress);
+        expect(BigInt(bridgeProxy.balance)).to.be.greaterThan(0n);
+        // gas token chain without sovereign WETH: WETH is deployed
+        expect(genesisSovereign.genesis.find((obj: any) => obj.contractName === 'WETH proxy')).to.not.equal(undefined);
+    });
+
     it('should check AggchainFEP', async () => {
         const AggchainFEPFactory = await ethers.getContractFactory('AggchainFEP');
         const AggchainFEPContract = AggchainFEPFactory.attach(rollupAddress) as AggchainFEP;

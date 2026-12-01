@@ -28,18 +28,27 @@ cp docker/scripts/v2/deploy_parameters_docker.json deployment/v2/deploy_paramete
 cp docker/scripts/v2/create_rollup_parameters_docker.json deployment/v2/create_rollup_parameters.json
 # deploy contracts & create rollup FEP
 npm run deploy:testnet:v2:localhost
+# create the sovereign genesis of the rollup FEP (tools/createSovereignGenesisAnvil, needs anvil)
+cp docker/scripts/v2/create_genesis_parameters_docker.json deployment/v2/create_genesis_parameters.json
+npx hardhat run deployment/v2/5_createSovereignGenesis.ts --network localhost
 # remove old data
 rm -rf docker/deploymentOutput
 # create new folder for deployment output
 mkdir docker/deploymentOutput
-# move rollup output to output folder
+# move rollup output and sovereign genesis to output folder
 mv ./deployment/v2/create_rollup_output_*.json ./docker/deploymentOutput/create_rollup_output.json
+mv ./deployment/v2/genesis_sovereign.json ./docker/deploymentOutput/genesis_sovereign.json
+mv ./deployment/v2/create_genesis_output.json ./docker/deploymentOutput/create_genesis_output.json
 # copy new create rollup parameters (ECDSA) to docker scripts to create new rollup ECDSA
 cp ./docker/scripts/v2/create_rollup_parameters_docker-v0.3.0-ecdsa.json ./deployment/v2/create_rollup_parameters.json
 # create new rollup ECDSA
 npx hardhat run ./deployment/v2/4_createRollup.ts --network localhost
-# move rollup output to output folder
+# create the sovereign genesis of the rollup ECDSA
+npx hardhat run ./deployment/v2/5_createSovereignGenesis.ts --network localhost
+# move rollup output and sovereign genesis to output folder
 mv ./deployment/v2/create_rollup_output_*.json ./docker/deploymentOutput/create_rollup_output_v0.3.0-ecdsa.json
+mv ./deployment/v2/genesis_sovereign.json ./docker/deploymentOutput/genesis_sovereign_v0.3.0-ecdsa.json
+mv ./deployment/v2/create_genesis_output.json ./docker/deploymentOutput/create_genesis_output_v0.3.0-ecdsa.json
 # move deployment output to output folder
 mv deployment/v2/deploy_output.json docker/deploymentOutput
 mv deployment/v2/genesis.json docker/deploymentOutput

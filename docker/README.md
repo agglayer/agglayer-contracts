@@ -92,6 +92,8 @@ The deployment output can be found in:
 - `docker/deploymentOutput/create_rollup_output.json`
 - `docker/deploymentOutput/deploy_output.json`
 - `docker/deploymentOutput/genesis.json`
+- `docker/deploymentOutput/genesis_sovereign.json`: sovereign genesis of the rollup, created by `deployment/v2/5_createSovereignGenesis.ts` (`tools/createSovereignGenesisAnvil`, Anvil must be installed)
+- `docker/deploymentOutput/create_genesis_output.json`: output of `5_createSovereignGenesis.ts` (parameters, genesis contract addresses)
 
 To run the docker you can use: `docker run -p 8545:8545 geth-zkevm-contracts:latest`
 
@@ -102,11 +104,12 @@ npm i
 npm run dockerv2:contracts:all
 ```
 
-It's the same docker as before but also deploying an `AggchainECDSA` rollup. StateTransition rollups (`PolygonZkEVMEtrog`, `PolygonValidiumEtrog`) can no longer be created since AgglayerManager v2.0.0.
+It's the same docker as before but also deploying an `AggchainECDSA` rollup. Its sovereign genesis is saved as `genesis_sovereign_v0.3.0-ecdsa.json` (and `create_genesis_output_v0.3.0-ecdsa.json`). StateTransition rollups (`PolygonZkEVMEtrog`, `PolygonValidiumEtrog`) can no longer be created since AgglayerManager v2.0.0.
 
 To create other rollup:
 
 - copy template from `./docker/scripts/v2/create_rollup_parameters_docker-xxxx.json` to `deployment/v2/create_rollup_parameters.json`
 - copy `deploy_ouput.json` (from `docker/deploymentOutput`) to `deployment/v2/`
 - run `npx hardhat run ./deployment/v2/4_createRollup.ts --network localhost`
+- to create its sovereign genesis: copy `./docker/scripts/v2/create_genesis_parameters_docker.json` and `genesis.json` (from `docker/deploymentOutput`) to `deployment/v2/` (`create_genesis_parameters.json`, `genesis.json`) and run `npx hardhat run ./deployment/v2/5_createSovereignGenesis.ts --network localhost`
 - If you want, you can copy the file that has been generated here (`deployment/v2/create_rollup_output_*.json`) to deployment output folder (`docker/deploymentOutput`)

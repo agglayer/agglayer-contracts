@@ -177,7 +177,12 @@ async function getGasTokenInfo(l1Bridge: AgglayerBridge, gasTokenAddress: string
  * @param params tool parameters (create-genesis-sovereign-params.json)
  * @returns genesis, output information and the paths where they have been saved
  */
-export async function main(params: any) {
+/**
+ * Create the sovereign genesis
+ * @param params tool parameters
+ * @param genesisBasePath optional genesis base file. If not set, it is selected like createSovereignGenesis
+ */
+export async function main(params: any, genesisBasePath?: string) {
     logger.info('Start create-sovereign-genesis-anvil tool');
     logger.warn(
         'WARNING: createSovereignGenesisAnvil has NOT been audited yet. It must be audited before its genesis is used in production.',
@@ -193,7 +198,14 @@ export async function main(params: any) {
 
     // genesis base: the public one (mainnet, cardona) matching the on-chain bridge, otherwise ./genesis-base.json
     // It provides the addresses kept in the new genesis (bridge & GER) and the bridge balance
-    const selectedGenesisBase = selectGenesisBase(bridgeAddress);
+    const selectedGenesisBase =
+        genesisBasePath === undefined
+            ? selectGenesisBase(bridgeAddress)
+            : {
+                  name: path.basename(genesisBasePath),
+                  path: genesisBasePath,
+                  genesis: JSON.parse(fs.readFileSync(genesisBasePath, 'utf8')),
+              };
     const genesisBase = selectedGenesisBase.genesis as any;
     logger.info(`Genesis base: ${selectedGenesisBase.name} (${selectedGenesisBase.path})`);
     checkBridgeAddress(genesisBase, bridgeAddress);
