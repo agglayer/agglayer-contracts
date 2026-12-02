@@ -1,4 +1,66 @@
 
+## [v13.0.0-rc.1] - 2026-12-02
+
+### 🚨 Breaking Changes
+- contracts/AgglayerManager.sol: v1.0.0 -> v2.0.0
+- contracts/sovereignChains/AggOracleCommittee.sol: v1.0.0 -> v2.0.0
+- New tooling package (v13.0.0-rc.1)
+
+### ✨ New Features
+- contracts/sovereignChains/AgglayerBridgeL2.sol: v1.2.0 -> v1.3.0
+- contracts/aggchains/AggchainFEP.sol: v3.0.0 -> v3.1.0 // Op L2OO Semantic version
+
+### 📝 Updates / 🐛 Bugfixes
+- contracts/AgglayerBridge.sol: v1.1.0 -> v1.1.1
+
+### 📜 Changelog (PRs)
+[PR #654](https://github.com/agglayer/agglayer-contracts/pull/654) - feat(upgrade): SC v13 L1 upgrade script (AgglayerManager v2.0.0, AgglayerBridge v1.1.1, AggchainFEP v3.1.0)
+[PR #653](https://github.com/agglayer/agglayer-contracts/pull/653) - feat(tools): add createSovereignGenesisAnvil and drop genesis creation from rollup scripts
+[PR #652](https://github.com/agglayer/agglayer-contracts/pull/652) - test: run the deploy outpost chain tool in CI
+[PR #651](https://github.com/agglayer/agglayer-contracts/pull/651) - chore: remove unused v13 tools and stale npm scripts
+[PR #650](https://github.com/agglayer/agglayer-contracts/pull/650) - feat(AggchainBase): emit AddAggchainVKey with the initial owned aggchain vkey
+[PR #649](https://github.com/agglayer/agglayer-contracts/pull/649) - ci: remove deleted feature/outposts branch from workflow triggers
+[PR #648](https://github.com/agglayer/agglayer-contracts/pull/648) - feat(createSovereignGenesis): select the public mainnet/cardona genesis base automatically
+[PR #647](https://github.com/agglayer/agglayer-contracts/pull/647) - refactor(AgglayerManager): remove initializer and use TimelockController in L2 genesis
+[PR #646](https://github.com/agglayer/agglayer-contracts/pull/646) - docs: add contributor guidelines and security policy
+[PR #645](https://github.com/agglayer/agglayer-contracts/pull/645) - refactor(AgglayerManager): remove hermez prover (StateTransition) sequencing and verification
+[PR #644](https://github.com/agglayer/agglayer-contracts/pull/644) - feat(AgglayerBridgeL2): emit DetailedBridgeEvent with tx.origin and msg.sender
+[PR #643](https://github.com/agglayer/agglayer-contracts/pull/643) - feat(AgglayerBridgeL2): move L2 management entrypoints to an immutable module to stay under the bytecode limit
+[PR #642](https://github.com/agglayer/agglayer-contracts/pull/642) - feat(AgglayerBridgeL2): make bridgeManager a two-step role transfer
+[PR #616](https://github.com/agglayer/agglayer-contracts/pull/616) - docs(AgglayerBridgeL2): warn against remapping WETH with circulating supply
+[PR #614](https://github.com/agglayer/agglayer-contracts/pull/614) - feat(tools): add verifyRollup tool to verify rollup proxies on Etherscan
+[PR #638](https://github.com/agglayer/agglayer-contracts/pull/638) - refactor: remove PolygonPessimisticConsensus support from AgglayerManager
+[PR #615](https://github.com/agglayer/agglayer-contracts/pull/615) - docs(deployOutpostChain): document gas token configuration
+[PR #641](https://github.com/agglayer/agglayer-contracts/pull/641) - chore(docker): run docker deployments without sudo
+[PR #640](https://github.com/agglayer/agglayer-contracts/pull/640) - test: move duplicated helper functions to src/utils
+[PR #639](https://github.com/agglayer/agglayer-contracts/pull/639) - chore(docker): merge deploy-docker.sh and deploy-dockerv2.sh
+[PR #637](https://github.com/agglayer/agglayer-contracts/pull/637) - test: run claimCompressor tests in npm test
+[PR #635](https://github.com/agglayer/agglayer-contracts/pull/635) - ci: compiled-contracts drift check (+ regenerate stale artifacts)
+[PR #633](https://github.com/agglayer/agglayer-contracts/pull/633) - fix(tools): make Timelock/Multisig modes of createNewRollup and initializeRollup usable
+[PR #632](https://github.com/agglayer/agglayer-contracts/pull/632) - fix(safeMultisig): show full calldata and Ledger hashes, guard DelegateCall when signing
+[PR #631](https://github.com/agglayer/agglayer-contracts/pull/631) - fix(safeMultisig): refuse delegatecalls to addresses without code
+[PR #630](https://github.com/agglayer/agglayer-contracts/pull/630) - fix(manageRoles): use the timelock admin role of the target (DEFAULT_ADMIN_ROLE on OZ 5)
+[PR #612](https://github.com/agglayer/agglayer-contracts/pull/612) - feat: harden sovereign genesis creation and add auditGenesis tool
+[PR #627](https://github.com/agglayer/agglayer-contracts/pull/627) - Document that the default mnemonic is only for local tests
+[PR #626](https://github.com/agglayer/agglayer-contracts/pull/626) - Harden CI workflows: npm ci, drop docker-compose download, least-privilege permissions
+[PR #625](https://github.com/agglayer/agglayer-contracts/pull/625) - Document that forwardLET does not update the localBalanceTree
+[PR #624](https://github.com/agglayer/agglayer-contracts/pull/624) - Document that updateRollupByRollupAdmin upgrades without init call
+[PR #622](https://github.com/agglayer/agglayer-contracts/pull/622) - Document the timelock dependency on isEmergencyState
+[PR #621](https://github.com/agglayer/agglayer-contracts/pull/621) - FEP tools: explicit new manager address for role transfers
+[PR #620](https://github.com/agglayer/agglayer-contracts/pull/620) - Document that proxiedTokensManager transfer does not move existing tokens
+[PR #619](https://github.com/agglayer/agglayer-contracts/pull/619) - Document that upgrade initializers must be called atomically
+[PR #636](https://github.com/agglayer/agglayer-contracts/pull/636) - AggchainFEP: remove legacy initializers (v3.1.0)
+[PR #623](https://github.com/agglayer/agglayer-contracts/pull/623) - updateRollup: StateTransition rollups must use initMigration
+[PR #618](https://github.com/agglayer/agglayer-contracts/pull/618) - AggchainFEP: aggchainManager holds the legacy admin permissions
+[PR #617](https://github.com/agglayer/agglayer-contracts/pull/617) - Add nonReentrant to bridgeMessageWETH and migrateLegacyToken
+[PR #629](https://github.com/agglayer/agglayer-contracts/pull/629) - AggOracleCommittee v2.0.0: signature-based committee + tooling
+[PR #606](https://github.com/agglayer/agglayer-contracts/pull/606) - Fix inconsistency: updating lastUpdatedDepositCount on backwardLET & …
+[PR #611](https://github.com/agglayer/agglayer-contracts/pull/611) - fix(getRollupData): use previous-version ABI for events, newest+fallback for AddNewRollupType
+[PR #609](https://github.com/agglayer/agglayer-contracts/pull/609) - chore: sync main into develop
+[PR #607](https://github.com/agglayer/agglayer-contracts/pull/607) - new sp1 v6.1 verifier
+
+---
+
 ## [v12.2.1] - 2025-12-18
 
 ### ✨ New Features
