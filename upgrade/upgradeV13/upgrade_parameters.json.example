@@ -1,0 +1,13 @@
+{
+    "rollupManagerAddress": "0x5132A183E9F3CB7C848b0AAC5Ae0c4f0491B7aB2",
+    "timelockDelay": 259200,
+    "timelockSalt": "",
+    "allowPessimisticRollups": false,
+    "maxFeePerGas": "",
+    "maxPriorityFeePerGas": "",
+    "multiplierGas": "",
+    "forkParams": {
+        "rpc": "",
+        "blockNumber": 26543341
+    }
+}

@@ -4,11 +4,12 @@ Upgrade scripts for Agglayer contracts. Each subdirectory targets a specific ver
 
 ## Current (Active) Upgrade Scripts
 
-| Directory                        | Target                                                                         |
-| -------------------------------- | ------------------------------------------------------------------------------ |
-| `upgradeEtrogSovereign/`         | Etrog to Sovereign chain upgrade: bridge L2 + GER L2                           |
-| `upgradeGERToSovereign/`         | GER L2 only (`PolygonZkEVMGlobalExitRootL2Pessimistic` -> `AgglayerGERL2`)     |
-| `upgradeSovereignBridge-v1.2.0/` | Sovereign bridge v1.2.0 to modular v1.3.0 (L2)                                 |
+| Directory                        | Target                                                                              |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| `upgradeEtrogSovereign/`         | Etrog to Sovereign chain upgrade: bridge L2 + GER L2                                |
+| `upgradeGERToSovereign/`         | GER L2 only (`PolygonZkEVMGlobalExitRootL2Pessimistic` -> `AgglayerGERL2`)          |
+| `upgradeSovereignBridge-v1.2.0/` | Sovereign bridge v1.2.0 to modular v1.3.0 (L2)                                      |
+| `upgradeV13/`                    | L1 SC v12 -> v13: AgglayerManager v2.0.0, AgglayerBridge v1.1.1, AggchainFEP v3.1.0 |
 
 Historical upgrade scripts were removed; check git history or older release tags for them.
 
@@ -41,6 +42,6 @@ Storage layouts can be inspected:
 
 ## Notes
 
-- The bridge shared-storage refactor preserves the L1 layout; no L1 bridge upgrade is required
+- The bridge shared-storage refactor preserves the L1 layout. The L1 bridge is upgraded to v1.1.1 (`nonReentrant` on `bridgeMessageWETH`) by `upgradeV13/`
 - L2 sovereign chain contract upgrades use the active scripts listed above
 - Upgrades go through the AgglayerTimelock (3 days delay on mainnet, 0 during emergency)
