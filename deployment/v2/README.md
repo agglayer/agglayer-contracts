@@ -1,3 +1,7 @@
+> [!WARNING]
+> Since the [Glamsterdam hardfork](https://eips.ethereum.org/EIPS/eip-7773) (already active on Sepolia), the main RPC providers (Tenderly, Infura, publicnode) reject pre-EIP-155 (not replay-protected) transactions.
+> The `PolygonZkEVMDeployer` keyless deployment (`2_deployPolygonZKEVMDeployer.ts`) is a pre-EIP-155 transaction, so it needs an RPC that accepts unprotected transactions (`--rpc.allow-unprotected-txs`).
+
 ## Requirements
 
 - node version: 14.x
