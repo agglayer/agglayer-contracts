@@ -2,7 +2,8 @@
 /* eslint-disable no-plusplus, no-await-in-loop */
 import { expect } from 'chai';
 import { ethers, upgrades } from 'hardhat';
-import { processorUtils, MTBridge, mtBridgeUtils } from '@0xpolygonhermez/zkevm-commonjs';
+import { MTBridge, mtBridgeUtils } from '../../src/mt-bridge';
+import * as processorUtils from '../../src/batch-tx-utils';
 import {
     ERC20PermitMock,
     AgglayerManagerMock,

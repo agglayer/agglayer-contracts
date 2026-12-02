@@ -22,17 +22,18 @@ After building, deployment output is in:
 - `docker/deploymentOutput/deploy_output.json`
 - `docker/deploymentOutput/create_rollup_output.json`
 - `docker/deploymentOutput/genesis.json`
-- `docker/deploymentOutput/genesis_sovereign.json`
+- `docker/deploymentOutput/genesis_sovereign.json` + `create_genesis_output.json` -- sovereign genesis created by `deployment/v2/5_createSovereignGenesis.ts` (needs Anvil); `dockerv2:contracts:all` also writes the `_v0.3.0-ecdsa` ones
 
 ## Config
 
 - `docker/scripts/v2/create_rollup_parameters_docker.json` -- rollup config for docker deployment
+- `docker/scripts/v2/create_genesis_parameters_docker.json` -- sovereign genesis config (`5_createSovereignGenesis.ts`)
 - Multiple `create_rollup_parameters_docker-xxxx.json` templates for different chain types
 
 ## Creating Additional Rollups in Docker
 
 1. Copy template from `./docker/scripts/v2/create_rollup_parameters_docker-xxxx.json` to `deployment/v2/create_rollup_parameters.json`
-2. Copy `genesis.json`, `genesis_sovereign.json` and `deploy_output.json` from `docker/deploymentOutput/` to `deployment/v2/`
+2. Copy `deploy_output.json` from `docker/deploymentOutput/` to `deployment/v2/`
 3. Run `npx hardhat run ./deployment/v2/4_createRollup.ts --network localhost`
 
 ## Default Mnemonic

@@ -43,7 +43,7 @@ jobs:
 
       - name: setup
         run: |
-            npm ci
+            sudo apt-get update && sudo apt-get install --yes libusb-1.0-0-dev libudev-dev && npm ci
 
       - name: Docker meta
         id: meta
@@ -74,6 +74,11 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Foundry (anvil, used by deployment/v2/5_createSovereignGenesis.ts)
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
 
       - name: Build docker
         run: npm run docker:contracts

@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import shelljs from 'shelljs';
 import { AGGCHAIN_CONTRACT_NAMES } from '../src/utils-common-aggchain';
-import { POLYGON_MULTISIG, TIMELOCK } from '../src/constants';
+import { POLYGON_MULTISIG, SUPPORT_BRIDGE_PROXY, SUPPORT_GER_MANAGER_PROXY, TIMELOCK } from '../src/constants';
 import {
     getTimelockAddress,
     getTimelockRoleMemberSlot,
@@ -404,6 +404,126 @@ describe('Tooling docker build tests Contract', () => {
             expect(`${out.stdout}${out.stderr}`).to.include(
                 'timelockParameters.adminAddress must not be the zero address nor the timelock itself',
             );
+            expect(fs.existsSync(pathOutputGenesis)).to.equal(false);
+            expect(fs.existsSync(pathOutput)).to.equal(false);
+        });
+    });
+
+    describe('Tool createSovereignGenesisAnvil', () => {
+        const toolDir = path.join(__dirname, '../tools/createSovereignGenesisAnvil');
+        const pathParams = path.join(toolDir, 'create-genesis-sovereign-params.json');
+        // the genesis base is selected like createSovereignGenesis: the docker deployment one
+        const pathGenesisBase = path.join(__dirname, '../tools/createSovereignGenesis/genesis-base.json');
+        // output names match the tool .gitignore patterns
+        const outputGenesisFile = 'genesis-rollupID-docker-test.json';
+        const outputFile = 'output-rollupID-docker-test.json';
+        const pathOutputGenesis = path.join(toolDir, outputGenesisFile);
+        const pathOutput = path.join(toolDir, outputFile);
+        const backups = {} as { [filePath: string]: string };
+        let genesisParams: any;
+        let genesisBase: any;
+
+        function runTool(params: any) {
+            fs.rmSync(pathOutputGenesis, { force: true });
+            fs.rmSync(pathOutput, { force: true });
+            fs.writeFileSync(pathParams, JSON.stringify(params, null, 4));
+
+            return shelljs.exec(
+                'npx hardhat run ./tools/createSovereignGenesisAnvil/create-sovereign-genesis-anvil.ts --network localhost',
+                { silent: true },
+            );
+        }
+
+        before(() => {
+            // keep local tool files to restore them after the tests
+            [pathParams, pathGenesisBase].forEach((filePath) => {
+                if (fs.existsSync(filePath)) {
+                    backups[filePath] = fs.readFileSync(filePath, 'utf8');
+                }
+            });
+
+            // Copy docker genesis and config file
+            fs.copyFileSync(path.join(__dirname, './deploymentOutput/genesis.json'), pathGenesisBase);
+            genesisBase = JSON.parse(fs.readFileSync(pathGenesisBase, 'utf8'));
+            genesisParams = JSON.parse(
+                fs.readFileSync(path.join(__dirname, './scripts/tools/create-genesis-sovereign-params.json'), 'utf8'),
+            );
+            genesisParams.outputGenesisPath = `./${outputGenesisFile}`;
+            genesisParams.outputPath = `./${outputFile}`;
+            genesisParams.anvilPort = 8546;
+        });
+
+        after(() => {
+            fs.rmSync(pathOutputGenesis, { force: true });
+            fs.rmSync(pathOutput, { force: true });
+            [pathParams, pathGenesisBase].forEach((filePath) => {
+                if (backups[filePath] !== undefined) {
+                    fs.writeFileSync(filePath, backups[filePath]);
+                } else {
+                    fs.rmSync(filePath, { force: true });
+                }
+            });
+        });
+
+        it('Check tool create genesis file', async () => {
+            const out = runTool(genesisParams);
+            expect(out.code, `${out.stdout}${out.stderr}`).to.equal(0);
+
+            const genesis = JSON.parse(fs.readFileSync(pathOutputGenesis, 'utf8'));
+            const output = JSON.parse(fs.readFileSync(pathOutput, 'utf8'));
+
+            // geth format: { [address]: { code, storage, balance, nonce } }
+            expect(genesisParams.formatGenesis).to.equal('geth');
+            const accounts = Object.fromEntries(
+                Object.entries(genesis).map(([address, account]) => [address.toLowerCase(), account]),
+            ) as any;
+
+            // bridge & GER proxies keep the genesis base addresses, the bridge keeps its balance
+            const baseBridge = genesisBase.genesis.find((obj: any) => SUPPORT_BRIDGE_PROXY.includes(obj.contractName));
+            const baseGer = genesisBase.genesis.find((obj: any) =>
+                SUPPORT_GER_MANAGER_PROXY.includes(obj.contractName),
+            );
+            expect(output.genesisSCNames['AgglayerBridgeL2 proxy'].toLowerCase()).to.equal(
+                baseBridge.address.toLowerCase(),
+            );
+            expect(output.genesisSCNames['AgglayerGERL2 proxy'].toLowerCase()).to.equal(baseGer.address.toLowerCase());
+            expect(BigInt(accounts[baseBridge.address.toLowerCase()].balance)).to.equal(BigInt(baseBridge.balance));
+            expect(output.genesisBase).to.not.equal(undefined);
+
+            // Safe contracts
+            const safeGenesisContracts = [
+                ...safeContracts.deterministicDeploymentFactories,
+                ...safeContracts['v1.3.0'],
+                ...safeContracts['v1.4.1-3'],
+            ] as any[];
+            safeGenesisContracts.forEach((contract) => {
+                const account = accounts[contract.address.toLowerCase()];
+                expect(account, `${contract.contractName} not found in genesis`).to.not.equal(undefined);
+                expect(account.code).to.equal(contract.bytecode);
+                expect(output.genesisSCNames[contract.contractName]).to.equal(contract.address);
+            });
+
+            // TimelockController storage: same as the one written by createSovereignGenesis
+            const { adminAddress, minDelay } = genesisParams.timelockParameters;
+            const timelockAddress = output.genesisSCNames.TimelockController as string;
+            expect(getTimelockAddress(output.genesisSCNames)).to.equal(timelockAddress);
+            const timelockStorage = accounts[timelockAddress.toLowerCase()].storage;
+            expect(timelockStorage).to.deep.equal(initializeTimelockStorage(minDelay, adminAddress, timelockAddress));
+            expect(output.timelockParameters).to.deep.equal(genesisParams.timelockParameters);
+            expect(output.l1ChainID).to.equal(Number((await ethers.provider.getNetwork()).chainId));
+
+            // preMintAccounts
+            genesisParams.preMintAccounts.forEach((preMintAccount: { address: string; balance: string }) => {
+                expect(BigInt(accounts[preMintAccount.address.toLowerCase()].balance)).to.equal(
+                    BigInt(preMintAccount.balance),
+                );
+            });
+        });
+
+        it('Check tool create genesis file fails if setTimelockParameters is not true', async () => {
+            const out = runTool({ ...genesisParams, setTimelockParameters: false });
+            expect(out.code).to.not.equal(0);
+            expect(`${out.stdout}${out.stderr}`).to.include('setTimelockParameters must be set to true');
             expect(fs.existsSync(pathOutputGenesis)).to.equal(false);
             expect(fs.existsSync(pathOutput)).to.equal(false);
         });

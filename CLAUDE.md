@@ -100,6 +100,7 @@ Deployment sequence (in `deployment/v2/`):
 2. `2_deployPolygonZKEVMDeployer.ts` -- Deploy the CREATE2 factory (keyless deployment, hardcoded gas price)
 3. `3_deployContracts.ts` -- Deploy all core contracts
 4. `4_createRollup.ts` -- Create the first rollup
+5. `5_createSovereignGenesis.ts` -- Create the sovereign genesis of that rollup (`tools/createSovereignGenesisAnvil`, run separately)
 
 Config files: `deploy_parameters.json` and `create_rollup_parameters.json` (see `.example` files in `deployment/v2/`)
 

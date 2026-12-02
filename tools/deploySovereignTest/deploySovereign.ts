@@ -5,7 +5,7 @@ import fs = require('fs');
 
 import * as dotenv from 'dotenv';
 import { ethers, upgrades } from 'hardhat';
-import { MTBridge, mtBridgeUtils } from '@0xpolygonhermez/zkevm-commonjs';
+import { MTBridge, mtBridgeUtils } from '../../src/mt-bridge';
 import { AgglayerGERL2, AgglayerBridgeL2 } from '../../typechain-types';
 import { calculateGlobalExitRoot, calculateGlobalExitRootLeaf, computeGlobalIndex } from '../../src/utils';
 

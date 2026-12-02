@@ -9,7 +9,7 @@ import { ethers, hardhatArguments } from 'hardhat';
 
 // internal dependencies
 import { MemDB, ZkEVMDB, getPoseidon, smtUtils } from '@0xpolygonhermez/zkevm-commonjs';
-import updateVanillaGenesis from '../../deployment/v2/utils/updateVanillaGenesis';
+import updateVanillaGenesis from './update-vanilla-genesis';
 import { AgglayerManager, AgglayerBridge } from '../../typechain-types';
 import '../../deployment/helpers/utils';
 import { initializeTimelockStorage } from '../../src/genesis/genesis-helpers';

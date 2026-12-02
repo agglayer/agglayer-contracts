@@ -27,9 +27,13 @@ jobs:
                   node-version: ${{ matrix.node-version }}
             - name: Checkout code
               uses: actions/checkout@v3
+            - name: Install Foundry (anvil, used by 5_createSovereignGenesis and the createSovereignGenesisAnvil docker tests)
+              uses: foundry-rs/foundry-toolchain@v1
+              with:
+                  version: stable
             - name: Setup docker
               run: |
-                  npm ci
+                  sudo apt-get update && sudo apt-get install --yes libusb-1.0-0-dev libudev-dev && npm ci
             - name: Build docker
               run: npm run dockerv2:contracts:all
             - name: Test docker

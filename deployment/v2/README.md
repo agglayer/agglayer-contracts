@@ -1,3 +1,7 @@
+> [!WARNING]
+> Since the [Glamsterdam hardfork](https://eips.ethereum.org/EIPS/eip-7773) (already active on Sepolia), the main RPC providers (Tenderly, Infura, publicnode) reject pre-EIP-155 (not replay-protected) transactions.
+> The `PolygonZkEVMDeployer` keyless deployment (`2_deployPolygonZKEVMDeployer.ts`) is a pre-EIP-155 transaction, so it needs an RPC that accepts unprotected transactions (`--rpc.allow-unprotected-txs`).
+
 ## Requirements
 
 - node version: 14.x
@@ -28,6 +32,8 @@ The first step is deploying and verifying the `PolygonZkEVMDeployer`, this will 
 This contract is deployed using a keyless deployment, therefore the gasPrice is hardcoded.
 The value is on `100 gweis`, if it's necessary to update it go to `helpers/deployment-helpers.js` and update the `gasPriceKeylessDeployment` constant.
 Note that this operation will change all the deterministic address deployed.
+The keyless transaction gas limit (`gasLimit`, 10M to fit Amsterdam/EIP-8037 networks) is part of it too: changing it also changes all the deterministic addresses.
+The keyless transaction is not replay-protected (pre-EIP-155), so the RPC must accept unprotected transactions (`--rpc.allow-unprotected-txs`); most public Sepolia RPCs reject them.
 
 ```
 npm run deploy:v2:sepolia
@@ -75,6 +81,8 @@ A new folder will be created with the following name `deployments/${network}_$(d
 
 ## create_rollup_parameters.json
 
+`4_createRollup.ts` does not create the L2 genesis of the rollup: once the rollup is created, create it with `5_createSovereignGenesis.ts` (see below).
+
 - `trustedSequencerURL`: string, trustedSequencer URL
 - `networkName`: string, networkName
 - `description`: string, Description of the new rollup type
@@ -85,15 +93,6 @@ A new folder will be created with the following name `deployments/${network}_$(d
 - `consensusContract`: select between consensus contract. Supported: `["AggchainECDSA", "AggchainFEP"]`. StateTransition (`PolygonZkEVMEtrog`, `PolygonValidiumEtrog`) and `PolygonPessimisticConsensus` rollups can no longer be created since AgglayerManager v2.0.0.
 - `gasTokenAddress`: address, Gas token address, empty or address(0) for ether
 - `programVKey`: must be bytes32(0) for aggchains.
-- `isVanillaClient`: Flag for vanilla/sovereign clients handling
-- `sovereignParams`: Only mandatory if isVanillaClient = true
-    - `bridgeManager`: bridge manager address
-    - `sovereignWETHAddress`: sovereign WETH address
-    - `sovereignWETHAddressIsNotMintable`: Flag to indicate if the wrapped ETH is not mintable
-    - `globalExitRootUpdater`: Address of globalExitRootUpdater for sovereign chains
-    - `globalExitRootRemover`: Address of globalExitRootRemover for sovereign chains
-    - `emergencyBridgePauser`: emergency bridge pauser address, can stop the bridge, recommended to be a multisig
-    - `emergencyBridgeUnpauser`: emergency bridge unpauser address, can unpause the bridge, recommended to be a multisig
 - `aggchainParams`: mandatory
     - `aggchainManager`: Address that manages all the functionalities related to the aggchain
     - `aggchainManagerPvtKey`: (Optional) Private key for the aggchainManager account. If provided, will be used to sign transactions. If empty, will use deployer.
@@ -121,6 +120,23 @@ A new folder will be created with the following name `deployments/${network}_$(d
 - `maxFeePerGas`: string, Set `maxFeePerGas`, must define as well `maxPriorityFeePerGas` to use it
 - `maxPriorityFeePerGas`: string, Set `maxPriorityFeePerGas`, must define as well `maxFeePerGas` to use it
 - `multiplierGas`: number, Gas multiplier with 3 decimals. If `maxFeePerGas` and `maxPriorityFeePerGas` are set, this will not take effect
+
+## 5_createSovereignGenesis.ts
+
+Creates the sovereign genesis of the rollup created by `4_createRollup.ts`, with [`createSovereignGenesisAnvil`](../../tools/createSovereignGenesisAnvil/README.md) (> **not audited yet**). Anvil >= 1.4.0 (Foundry) must be installed.
+
+```
+cp create_genesis_parameters.json.example create_genesis_parameters.json
+npx hardhat run deployment/v2/5_createSovereignGenesis.ts --network <network>
+```
+
+- `create_genesis_parameters.json`: the `createSovereignGenesisAnvil` parameters (`bridgeManager`, `sovereignWETHAddress`, `sovereignWETHAddressIsNotMintable`, `globalExitRootUpdater`, `globalExitRootRemover`, `emergencyBridgePauser`, `emergencyBridgeUnpauser`, `proxiedTokensManager`, `setPreMintAccounts`, `preMintAccounts`, `setTimelockParameters`, `timelockParameters`, `useAggOracleCommittee`, AggOracleCommittee parameters, optional `genesisDeployer`, `anvilPort`, `formatGenesis`)
+- Taken from the deployment (any value in `create_genesis_parameters.json` is overwritten):
+    - `rollupManagerAddress`: `deploy_output.json`
+    - `chainID`: `create_rollup_parameters.json`
+    - `rollupID`, `gasTokenAddress`: `create_rollup_output_*.json` (there must be only one)
+    - genesis base: `genesis.json` (`1_createGenesis.ts`)
+- Outputs: `genesis_sovereign.json` (genesis) and `create_genesis_output.json` (parameters, contract addresses)
 
 ## Notes
 

@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { ethers } from 'hardhat';
 import fs from 'fs';
 import path from 'path';
-import { AggchainFEP, AggchainECDSA } from '../typechain-types';
+import { AggchainFEP, AggchainECDSAMultisig } from '../typechain-types';
 
 const deployOutput = JSON.parse(fs.readFileSync(path.join(__dirname, './deploymentOutput/deploy_output.json'), 'utf8'));
 const { polygonRollupManagerAddress, polygonZkEVMBridgeAddress, polygonZkEVMGlobalExitRootAddress, polTokenAddress } =
@@ -28,11 +28,11 @@ describe('Docker build tests Contract', () => {
         expect(admin).to.not.equal(ethers.ZeroAddress);
     });
 
-    it('should check AggchainECDSA', async () => {
-        const AggchainECDSAFactory = await ethers.getContractFactory('AggchainECDSA');
+    it('should check AggchainECDSAMultisig', async () => {
+        const AggchainECDSAFactory = await ethers.getContractFactory('AggchainECDSAMultisig');
         const AggchainECDSAContract = AggchainECDSAFactory.attach(
             createRollupOutputECDSA.rollupAddress,
-        ) as AggchainECDSA;
+        ) as AggchainECDSAMultisig;
         expect(AggchainECDSAContract.target).to.equal(createRollupOutputECDSA.rollupAddress);
         expect(await AggchainECDSAContract.globalExitRootManager()).to.equal(polygonZkEVMGlobalExitRootAddress);
         expect(await AggchainECDSAContract.pol()).to.equal(polTokenAddress);
