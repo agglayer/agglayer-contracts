@@ -206,8 +206,10 @@ async function main() {
     const deployTransactionBridge = (await polygonZkEVMBridgeFactory.getDeployTransaction()).data;
     const dataCallNull = null;
     // Mandatory to override the gasLimit since the estimation with create are mess up D:
-    // About 41M on an Amsterdam (EIP-8037) network such as Sepolia; the gas limit is not part of the create2 address
-    const overrideGasLimit = 60000000n;
+    // About 41M on an Amsterdam (EIP-8037) network such as Sepolia, about 10M before; capped at the block gas limit.
+    // The gas limit is not part of the create2 address
+    const blockGasLimit = (await currentProvider.getBlock('latest'))?.gasLimit ?? 60000000n;
+    const overrideGasLimit = blockGasLimit < 60000000n ? blockGasLimit : 60000000n;
     const [bridgeImplementationAddress, isBridgeImplDeployed] = await create2Deployment(
         zkEVMDeployerContract,
         salt,
