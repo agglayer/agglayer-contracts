@@ -28,6 +28,8 @@ The first step is deploying and verifying the `PolygonZkEVMDeployer`, this will 
 This contract is deployed using a keyless deployment, therefore the gasPrice is hardcoded.
 The value is on `100 gweis`, if it's necessary to update it go to `helpers/deployment-helpers.js` and update the `gasPriceKeylessDeployment` constant.
 Note that this operation will change all the deterministic address deployed.
+The keyless transaction gas limit (`gasLimit`, 10M to fit Amsterdam/EIP-8037 networks) is part of it too: changing it also changes all the deterministic addresses.
+The keyless transaction is not replay-protected (pre-EIP-155), so the RPC must accept unprotected transactions (`--rpc.allow-unprotected-txs`); most public Sepolia RPCs reject them.
 
 ```
 npm run deploy:v2:sepolia

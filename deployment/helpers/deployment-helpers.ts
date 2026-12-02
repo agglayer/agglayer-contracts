@@ -17,7 +17,9 @@ export async function deployPolygonZkEVMDeployer(
 
     const deployTxZKEVMDeployer = (await PolgonZKEVMDeployerFactory.getDeployTransaction(deployerAddress)).data;
 
-    const gasLimit = BigInt(1000000); // Put 1 Million, aprox 650k are necessary
+    // 10 Million: about 650k before Amsterdam, about 4.9M on an Amsterdam (EIP-8037) network such as Sepolia
+    // Changing it changes the keyless sender, hence the PolygonZkEVMDeployer and every deterministic address
+    const gasLimit = BigInt(10000000);
     const gasPrice = BigInt(ethers.parseUnits(gasPriceKeylessDeployment, 'gwei'));
 
     const signature = {
