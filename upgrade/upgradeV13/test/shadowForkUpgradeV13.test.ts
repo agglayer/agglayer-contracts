@@ -4,9 +4,10 @@ import path = require('path');
 import fs = require('fs');
 import * as dotenv from 'dotenv';
 import { ethers } from 'hardhat';
-import { reset, setBalance, time, impersonateAccount } from '@nomicfoundation/hardhat-network-helpers';
+import { reset, setBalance, time, impersonateAccount, takeSnapshot } from '@nomicfoundation/hardhat-network-helpers';
 import { logger } from '../../../src/logger';
 import { upgradeV13, readImplementation, TARGET_VERSIONS, VerifierType } from '../upgradeV13';
+import { checkBeforeExecute } from '../checkBeforeExecute';
 
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
@@ -115,7 +116,49 @@ describeFork('Shadow fork: SC v13 L1 upgrade', function () {
         expect(await timelock.isOperationPending(output.timelockBatchID)).to.be.true;
         // Executing before the delay must revert
         await expect(operator.sendTransaction({ to: timelockAddress, data: output.executeData })).to.be.reverted;
+        // The pre-execution check passes, with a warning while the delay has not elapsed
+        let check = await checkBeforeExecute(output);
+        expect(check.errors).to.deep.equal([]);
+        expect(check.warnings.length).to.equal(1);
         await time.increase(output.inputs.timelockDelay);
+        check = await checkBeforeExecute(output);
+        expect(check.errors).to.deep.equal([]);
+        expect(check.warnings).to.deep.equal([]);
+
+        // The check fails if another rollup type is added before the batch (predicted IDs shift)
+        const addRollupTypeData = rollupManager.interface.encodeFunctionData('addNewRollupType', [
+            output.deployedContracts.aggchainECDSAMultisigImplementation,
+            ethers.ZeroAddress,
+            0,
+            VerifierType.ALGateway,
+            ethers.ZeroHash,
+            'unexpected rollup type',
+            ethers.ZeroHash,
+        ]);
+        let snapshot = await takeSnapshot();
+        await timelockSigner.sendTransaction({ to: parameters.rollupManagerAddress, data: addRollupTypeData });
+        check = await checkBeforeExecute(output);
+        expect(check.errors.length).to.equal(1);
+        expect(check.errors[0]).to.include('rollupTypeCount is');
+        await snapshot.restore();
+
+        // The check fails if another pending timelock operation adds a rollup type
+        snapshot = await takeSnapshot();
+        await timelock
+            .connect(operator)
+            .schedule(
+                parameters.rollupManagerAddress,
+                0,
+                addRollupTypeData,
+                ethers.ZeroHash,
+                ethers.id('other operation'),
+                await timelock.getMinDelay(),
+            );
+        check = await checkBeforeExecute(output);
+        expect(check.errors.length).to.equal(1);
+        expect(check.errors[0]).to.include('calls addNewRollupType');
+        await snapshot.restore();
+
         const receipt = await (
             await operator.sendTransaction({ to: timelockAddress, data: output.executeData })
         ).wait();
