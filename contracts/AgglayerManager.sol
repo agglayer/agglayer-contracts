@@ -905,6 +905,11 @@ contract AgglayerManager is
      * @notice Rollback batches of the target rollup
      * Only applies to state transition rollups. Batches can no longer be verified, so this is used to remove
      * the unverified sequenced batches before migrating the rollup to ALGateway with `initMigration`
+     * @dev The rollup contract is no longer called back (`IPolygonRollupBase.rollbackBatches`). StateTransition
+     * rollups can no longer sequence nor settle, so the storage that callback used to update in the rollup
+     * contract (`lastAccInputHash`) is no longer relevant. Consensus implementations older than the Banana fork
+     * do not implement the callback, so keeping it would make the rollback, and therefore `initMigration`,
+     * impossible for those rollups
      * @param rollupContract Rollup consensus proxy address
      * @param targetBatch Batch to rollback up to but not including this batch
      */
@@ -967,11 +972,8 @@ contract AgglayerManager is
         // Update last batch sequenced on rollup data
         rollup.lastBatchSequenced = targetBatch;
 
-        // Clean pending state if any
-        rollupContract.rollbackBatches(
-            targetBatch,
-            rollup.sequencedBatches[targetBatch].accInputHash
-        );
+        // The rollup contract is intentionally not called back: StateTransition rollups can no longer
+        // sequence nor settle, so the rollup contract storage (`lastAccInputHash`) does not need to be rolled back
 
         emit RollbackBatches(
             rollupID,

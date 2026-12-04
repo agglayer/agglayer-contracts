@@ -26,7 +26,7 @@ npm i
 > All paths are from root repository
 
 ### Before migrating
-Since AgglayerManager v2.0.0 StateTransition rollups can no longer sequence nor verify batches. `initMigration` reverts with `AllSequencedMustBeVerified` while the rollup has sequenced batches that were never verified (`lastBatchSequenced != lastVerifiedBatch`, see `rollupIDToRollupDataV2`). Remove them first with `rollbackBatches(rollupAddress, lastVerifiedBatch)`, callable by the `UPDATE_ROLLUP_ROLE` holder or the rollup admin.
+Since AgglayerManager v2.0.0 StateTransition rollups can no longer sequence nor verify batches. `initMigration` reverts with `AllSequencedMustBeVerified` while the rollup has sequenced batches that were never verified (`lastBatchSequenced != lastVerifiedBatch`, see `rollupIDToRollupDataV2`). Remove them first with `rollbackBatches(rollupAddress, lastVerifiedBatch)`, callable by the `UPDATE_ROLLUP_ROLE` holder or the rollup admin. `rollbackBatches` only updates the AgglayerManager state and does not call the rollup contract, so it works for every consensus implementation, including those older than the Banana fork.
 
 The migration is completed by the first `verifyPessimisticTrustedAggregator`, whose `newLocalExitRoot` must match the last verified local exit root.
 
