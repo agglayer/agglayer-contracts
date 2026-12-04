@@ -937,15 +937,20 @@ describe('Upgradeable to PPV2 or ALGateway', () => {
         ).to.be.revertedWithCustomError(rollupManagerContract, 'AllSequencedMustBeVerified');
 
         // Rollback the unverified batches up to the last verified one
+        // The rollup contract is not called back: its storage (lastAccInputHash) is left untouched
         const rollupContract = PolygonZKEVMV2Factory.attach(rollupAddress) as any;
-        await expect(rollupManagerContract.connect(timelock).rollbackBatches(rollupAddress, 1))
+        const lastAccInputHashBefore = await rollupContract.lastAccInputHash();
+        const rollbackTx = rollupManagerContract.connect(timelock).rollbackBatches(rollupAddress, 1);
+        await expect(rollbackTx)
             .to.emit(rollupManagerContract, 'RollbackBatches')
             .withArgs(
                 newCreatedRollupID,
                 1,
                 (await rollupManagerContract.getRollupSequencedBatches(newCreatedRollupID, 1)).accInputHash,
-            )
-            .to.emit(rollupContract, 'RollbackBatches');
+            );
+        const rollbackReceipt = await (await rollbackTx).wait();
+        expect(rollbackReceipt?.logs.filter((log: any) => log.address === rollupAddress).length).to.be.equal(0);
+        expect(await rollupContract.lastAccInputHash()).to.be.equal(lastAccInputHashBefore);
         rollupData = await rollupManagerContract.rollupIDToRollupDataV2Deserialized(newCreatedRollupID);
         expect(rollupData.lastBatchSequenced).to.be.equal(1);
 
@@ -977,5 +982,125 @@ describe('Upgradeable to PPV2 or ALGateway', () => {
             .to.emit(rollupManagerContract, 'CompletedMigration')
             .withArgs(newCreatedRollupID);
         expect(await rollupManagerContract.isRollupMigrating(newCreatedRollupID)).to.be.equal(false);
+    });
+
+    it('should rollback and migrate a StateTransition rollup whose consensus predates the rollbackBatches callback', async () => {
+        // Create a zkEVM etrog rollup on the archived v12 AgglayerManager
+        const chainID = 1000;
+        const PolygonZKEVMV2Factory = await ethers.getContractFactory('PolygonZkEVMEtrog');
+        const zkEVMImplementation = await PolygonZKEVMV2Factory.deploy(
+            polygonZkEVMGlobalExitRoot.target,
+            polTokenContract.target,
+            polygonZkEVMBridgeContract.target,
+            rollupManagerContract.target,
+        );
+        await zkEVMImplementation.waitForDeployment();
+        const stRollupTypeID = 2;
+        await rollupManagerContract
+            .connect(timelock)
+            .addNewRollupType(
+                zkEVMImplementation.target,
+                verifierContract.target,
+                0,
+                VerifierType.StateTransition,
+                ethers.id('genesis'),
+                'zkevm test',
+                ethers.ZeroHash,
+            );
+
+        const rollupAddress = ethers.getCreateAddress({ from: rollupManagerContract.target as string, nonce: 1 });
+        const initializeBytesLegacy = encodeInitializeBytesLegacy(
+            admin.address,
+            trustedSequencer.address,
+            ethers.ZeroAddress,
+            'http://zkevm-json-rpc:8123',
+            'zkevm',
+        );
+        await rollupManagerContract.connect(admin).attachAggchainToAL(stRollupTypeID, chainID, initializeBytesLegacy);
+
+        // Verify the initial batch (1)
+        const lastLocalExitRoot = ethers.id('lastLocalExitRoot');
+        await rollupManagerContract
+            .connect(trustedAggregator)
+            .verifyBatchesTrustedAggregator(
+                newCreatedRollupID,
+                0,
+                0,
+                1,
+                lastLocalExitRoot,
+                newStateRoot,
+                trustedAggregator.address,
+                new Array(24).fill(ethers.ZeroHash),
+            );
+
+        // Sequence 2 more batches (2-3) that will never be verified
+        await ethers.provider.send('hardhat_setBalance', [rollupAddress, '0x100000000000000']);
+        await ethers.provider.send('hardhat_impersonateAccount', [rollupAddress]);
+        const rollupSigner = await ethers.getSigner(rollupAddress);
+        await rollupManagerContract.connect(rollupSigner).onSequenceBatches(2, ethers.id('accInputHash'));
+
+        // Run the rollup on a pre-Banana consensus, which does not implement the rollbackBatches callback
+        // (e.g. mainnet rollups 4 and 12)
+        const preBananaFactory = await ethers.getContractFactory('PolygonZkEVMEtrogPrevious');
+        const preBananaImplementation = await preBananaFactory.deploy(
+            polygonZkEVMGlobalExitRoot.target,
+            polTokenContract.target,
+            polygonZkEVMBridgeContract.target,
+            rollupManagerContract.target,
+        );
+        await preBananaImplementation.waitForDeployment();
+        await ethers.provider.send('hardhat_setBalance', [rollupManagerContract.target, '0x100000000000000']);
+        await ethers.provider.send('hardhat_impersonateAccount', [rollupManagerContract.target]);
+        const rollupManagerSigner = await ethers.getSigner(rollupManagerContract.target as string);
+        const proxy = new ethers.Contract(
+            rollupAddress,
+            ['function upgradeToAndCall(address newImplementation, bytes data)'],
+            rollupManagerSigner,
+        );
+        await proxy.upgradeToAndCall(preBananaImplementation.target, '0x');
+        // The old rollbackBatches callback reverts on this consensus
+        const rollbackCallbackData = PolygonZKEVMV2Factory.interface.encodeFunctionData('rollbackBatches', [
+            1,
+            ethers.ZeroHash,
+        ]);
+        await expect(rollupManagerSigner.sendTransaction({ to: rollupAddress, data: rollbackCallbackData })).to.be
+            .reverted;
+        await ethers.provider.send('hardhat_stopImpersonatingAccount', [rollupManagerContract.target]);
+
+        // Upgrade AgglayerManager
+        rollupManagerContract = await upgradeToCurrentRollupManager(
+            rollupManagerContract.target,
+            rollupManagerConstructorArgs,
+        );
+
+        // Unverified batches block the migration
+        const aggchainECDSAFactory = await ethers.getContractFactory('AggchainECDSAMultisig');
+        const upgradeData = aggchainECDSAFactory.interface.encodeFunctionData('migrateFromLegacyConsensus()');
+        await expect(
+            rollupManagerContract
+                .connect(timelock)
+                .initMigration(newCreatedRollupID, rollupTypeIDAlGateway, upgradeData),
+        ).to.be.revertedWithCustomError(rollupManagerContract, 'AllSequencedMustBeVerified');
+
+        // The rollback does not depend on the consensus implementation
+        await expect(rollupManagerContract.connect(timelock).rollbackBatches(rollupAddress, 1))
+            .to.emit(rollupManagerContract, 'RollbackBatches')
+            .withArgs(
+                newCreatedRollupID,
+                1,
+                (await rollupManagerContract.getRollupSequencedBatches(newCreatedRollupID, 1)).accInputHash,
+            );
+        const rollupData = await rollupManagerContract.rollupIDToRollupDataV2Deserialized(newCreatedRollupID);
+        expect(rollupData.lastBatchSequenced).to.be.equal(1);
+
+        // Migrate to ALGateway
+        await expect(
+            rollupManagerContract
+                .connect(timelock)
+                .initMigration(newCreatedRollupID, rollupTypeIDAlGateway, upgradeData),
+        )
+            .to.emit(rollupManagerContract, 'InitMigration')
+            .withArgs(newCreatedRollupID, rollupTypeIDAlGateway);
+        expect(await rollupManagerContract.isRollupMigrating(newCreatedRollupID)).to.be.equal(true);
     });
 });
