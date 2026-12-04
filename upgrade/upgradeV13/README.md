@@ -49,6 +49,25 @@ The deployer comes from `deployerPvtKey`, `DEPLOYER_PRIVATE_KEY` or the `MNEMONI
 
 It writes `upgrade_output.json` with `scheduleData` / `executeData` for the timelock, the batch ID, the deployed addresses, the new rollup type IDs, the upgraded AggchainFEP rollups and the decoded batch.
 
+### Before executing the batch
+
+> ⚠️ **No other rollup type may be added between running the script and executing the batch.** The new rollup type IDs are predicted from `rollupTypeCount` when the script runs (`+1` AggchainFEP, `+2` AggchainECDSAMultisig) and the `updateRollup` calls use the predicted AggchainFEP ID. Nothing onchain checks it at execution: if any other `addNewRollupType` executes first, the IDs shift and every AggchainFEP rollup is upgraded, with no initializer, to the wrong rollup type. Do not schedule nor execute any other `addNewRollupType` operation until the batch is executed.
+
+Right before `executeBatch`, run:
+
+```bash
+npx hardhat run ./upgrade/upgradeV13/checkBeforeExecute.ts --network mainnet
+```
+
+It reads `upgrade_output.json` and fails if:
+
+- `executeData` does not hash to `timelockBatchID`, or the batch is not pending (not scheduled, cancelled or already executed)
+- the batch does not add the deployed AggchainFEP / AggchainECDSAMultisig implementations, or updates a rollup to a rollup type other than the predicted AggchainFEP one
+- the onchain `rollupTypeCount` is no longer the one the IDs were predicted from. Do **not** execute: cancel the batch and run `upgradeV13.ts` again
+- another pending timelock operation calls `addNewRollupType` (cancel it, or execute the batch first)
+
+It warns if the timelock delay has not elapsed yet. Optional environment variables: `UPGRADE_OUTPUT_PATH` (defaults to `upgrade/upgradeV13/upgrade_output.json`) and `SCAN_FROM_BLOCK`, the first block scanned for pending timelock operations (defaults to ~30 days before the implementations deployment).
+
 ### Parameters
 
 - `rollupManagerAddress` (mandatory): AgglayerManager proxy. The bridge, GER, gateway, ProxyAdmin and timelock are read from it.
@@ -71,6 +90,7 @@ It forks `forkParams.rpc` (or `FORK_RPC`) at `forkParams.blockNumber`, runs the 
 - AgglayerBridge state: network ID, deposit count, root, GER, rollup manager, gas token, WETH, proxied tokens manager, claimed bitmap, balance
 - AggchainFEP state: managers, trusted sequencer, op-succinct config, outputs, signers and threshold (not initialized rollups stay not initialized)
 - a `bridgeAsset` after the upgrade updates the bridge and the GER
+- `checkBeforeExecute` passes before execution, and fails when another rollup type was added first or when another pending timelock operation adds one
 
 The test is skipped when `upgrade_parameters.json` does not exist.
 
