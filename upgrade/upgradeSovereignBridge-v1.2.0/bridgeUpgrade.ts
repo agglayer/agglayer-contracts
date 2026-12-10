@@ -6,7 +6,9 @@ import l1Baseline from '../previousVersions/bridge/snapshots/AgglayerBridge.v1.1
 import baseline from '../previousVersions/bridge/snapshots/AgglayerBridgeL2.v1.2.0.json';
 import {
     ImmutableReferences,
+    checkBridgeConstructorDeployments,
     matchesRuntimeBytecode,
+    readAddressImmutable,
     preflightProxyUpgrade,
     buildProxyUpgradeOperation,
 } from '../bridgeUpgradeUtils';
@@ -90,21 +92,19 @@ export async function checkDeployedBridgeImplementation(address: string) {
     assert(matchesRuntimeBytecode(code, bridge.evm.deployedBytecode), 'New implementation bytecode mismatch');
     const implementation = new ethers.Contract(address, ['function version() view returns (string)'], ethers.provider);
     assert((await implementation.version()) === TARGET_BRIDGE_VERSION, 'New implementation version mismatch');
-    // The module address has no storage slot; locate its immutable bytes using compiler reference offsets.
-    const definition = buildInfo.output.sources[baseline.sourceName].ast.nodes.find(
-        (node: any) => node.nodeType === 'ContractDefinition' && node.name === baseline.contractName,
+    // Generic runtime matching masks immutables: check every constructor-deployed contract they point to.
+    const { wrappedTokenBridgeImplementation, bridgeLib } = await checkBridgeConstructorDeployments(
+        address,
+        code,
+        bridge.evm.deployedBytecode,
+        buildInfo,
     );
-    const moduleVariable = definition.nodes.find((node: any) => node.name === 'bridgeModule');
-    const references = bridge.evm.deployedBytecode.immutableReferences[moduleVariable.id] as {
-        start: number;
-        length: number;
-    }[];
-    assert(references?.length, 'Module immutable reference is missing');
-    const moduleWord = ethers.dataSlice(code, references[0].start, references[0].start + references[0].length);
-    const moduleAddress = ethers.getAddress(ethers.dataSlice(moduleWord, 12));
+    // The module is created after TokenWrappedBridgeUpgradeable and BridgeLib (AgglayerBridge constructor)
+    const moduleAddress = readAddressImmutable(code, bridge.evm.deployedBytecode, buildInfo, 'bridgeModule');
+    const expectedModuleAddress = ethers.getCreateAddress({ from: address, nonce: 3 });
     assert(
-        references.every(({ start, length }) => ethers.dataSlice(code, start, start + length) === moduleWord),
-        'Module immutable references disagree',
+        moduleAddress === expectedModuleAddress,
+        `bridgeModule is ${moduleAddress}, not the module created by the implementation (${expectedModuleAddress})`,
     );
     const moduleCode = await ethers.provider.getCode(moduleAddress);
     assert(matchesRuntimeBytecode(moduleCode, module.evm.deployedBytecode), 'Deployed module bytecode mismatch');
@@ -120,6 +120,8 @@ export async function checkDeployedBridgeImplementation(address: string) {
     );
     return {
         moduleAddress,
+        wrappedTokenBridgeImplementation,
+        bridgeLib,
         implementationCodeHash: ethers.keccak256(code),
         moduleCodeHash: ethers.keccak256(moduleCode),
     };

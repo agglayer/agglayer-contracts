@@ -2,14 +2,16 @@
 import path = require('path');
 import fs = require('fs');
 import * as dotenv from 'dotenv';
-import { ethers } from 'hardhat';
+import { artifacts, ethers } from 'hardhat';
 import { logger } from '../../src/logger';
+import { checkBridgeConstructorDeployments, matchesRuntimeBytecode } from '../bridgeUpgradeUtils';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 // Default lookback for pending timelock operations, in blocks before the implementations deployment (~30 days at 12s)
 const DEFAULT_SCAN_LOOKBACK_BLOCKS = 216000;
 const SCAN_CHUNK_BLOCKS = 10000;
+const BRIDGE_CONTRACT = 'contracts/AgglayerBridge.sol:AgglayerBridge';
 
 export interface CheckBeforeExecuteOptions {
     // First block scanned for pending timelock operations. Defaults to the deployment block minus ~30 days
@@ -31,6 +33,8 @@ export interface CheckBeforeExecuteResult {
  * - the batch adds the deployed implementations and updates the rollups to the predicted AggchainFEP rollup type
  * - the onchain `rollupTypeCount` is still the one the predicted IDs were computed from
  * - no other pending timelock operation calls `addNewRollupType`
+ * - the bridge implementation the batch upgrades to carries the AgglayerBridge Hardhat runtime, and its immutables
+ *   point to the TokenWrappedBridgeUpgradeable and BridgeLib it created, with the runtime of the same build-info
  * @param output upgrade_output.json written by upgradeV13.ts
  * @param options scan options
  */
@@ -142,6 +146,53 @@ export async function checkBeforeExecute(
     logger.info(
         `Scanned timelock operations from block ${fromBlock} to ${latestBlock}: ${otherOperations.size} others`,
     );
+
+    // 5. The bridge implementation and the contracts its constructor deployed
+    const proxyAdminInterface = new ethers.Interface(['function upgrade(address proxy, address implementation)']);
+    const bridgeAddress = ethers.getAddress(output.inputs.bridgeAddress);
+    const proxyAdminAddress = ethers.getAddress(output.inputs.proxyAdminAddress);
+    const bridgeUpgrades: string[] = [];
+    for (let i = 0; i < targets.length; i++) {
+        if (ethers.getAddress(targets[i]) === proxyAdminAddress) {
+            const call = proxyAdminInterface.parseTransaction({ data: datas[i] });
+            if (call?.name === 'upgrade' && ethers.getAddress(call.args[0]) === bridgeAddress) {
+                bridgeUpgrades.push(ethers.getAddress(call.args[1]));
+            }
+        }
+    }
+    const bridgeImplementation = ethers.getAddress(output.deployedContracts.bridgeImplementation);
+    if (bridgeUpgrades.length !== 1 || bridgeUpgrades[0] !== bridgeImplementation) {
+        errors.push(`Batch upgrades the bridge to [${bridgeUpgrades.join(', ')}], expected [${bridgeImplementation}]`);
+    }
+    const buildInfo = await artifacts.getBuildInfo(BRIDGE_CONTRACT);
+    if (!buildInfo) {
+        errors.push('Compile AgglayerBridge with Hardhat first');
+    } else {
+        const [sourceName, contractName] = BRIDGE_CONTRACT.split(':');
+        const template = (buildInfo.output.contracts[sourceName][contractName] as any).evm.deployedBytecode;
+        const code = await ethers.provider.getCode(bridgeImplementation);
+        if (!matchesRuntimeBytecode(code, template)) {
+            errors.push(`Bridge implementation ${bridgeImplementation} bytecode does not match the Hardhat artifact`);
+        } else {
+            try {
+                const deployed = await checkBridgeConstructorDeployments(
+                    bridgeImplementation,
+                    code,
+                    template,
+                    buildInfo,
+                );
+                for (const name of ['wrappedTokenBridgeImplementation', 'bridgeLib'] as const) {
+                    if (ethers.getAddress(output.deployedContracts[name]) !== deployed[name]) {
+                        errors.push(
+                            `Output ${name} is ${output.deployedContracts[name]}, the bridge uses ${deployed[name]}`,
+                        );
+                    }
+                }
+            } catch (e: any) {
+                errors.push(`Bridge implementation ${bridgeImplementation}: ${e.message}`);
+            }
+        }
+    }
 
     return { errors, warnings };
 }

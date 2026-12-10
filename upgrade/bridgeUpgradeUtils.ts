@@ -150,3 +150,80 @@ export function buildProxyUpgradeOperation(
         },
     };
 }
+
+const TOKEN_WRAPPED_CONTRACT = ['contracts/lib/TokenWrappedBridgeUpgradeable.sol', 'TokenWrappedBridgeUpgradeable'];
+const BRIDGE_LIB_CONTRACT = ['contracts/lib/BridgeLib.sol', 'BridgeLib'];
+
+/**
+ * Read an address immutable from deployed runtime bytecode. Generic runtime matching masks immutables, so their
+ * values must be read back and checked separately. Every reference of the immutable must hold the same word.
+ * @param code deployed runtime bytecode
+ * @param template compiler output of the contract (`evm.deployedBytecode`)
+ * @param buildInfo Hardhat build-info the template comes from
+ * @param name immutable variable name
+ */
+export function readAddressImmutable(code: string, template: RuntimeTemplate, buildInfo: any, name: string) {
+    const ids: string[] = [];
+    const findDeclarations = (node: any) => {
+        if (!node || typeof node !== 'object') return;
+        if (node.nodeType === 'VariableDeclaration' && node.mutability === 'immutable' && node.name === name) {
+            ids.push(String(node.id));
+        }
+        Object.values(node).forEach(findDeclarations);
+    };
+    Object.values(buildInfo.output.sources).forEach((source: any) => findDeclarations(source.ast));
+    const referenced = ids.filter((id) => template.immutableReferences?.[id]?.length);
+    assert(referenced.length === 1, `Immutable ${name} reference is missing or ambiguous`);
+    const references = template.immutableReferences![referenced[0]];
+    const word = ethers.dataSlice(code, references[0].start, references[0].start + references[0].length);
+    assert(
+        references.every(({ start, length }) => ethers.dataSlice(code, start, start + length) === word),
+        `Immutable ${name} references disagree`,
+    );
+    assert(ethers.dataSlice(word, 0, 12) === ethers.ZeroHash.slice(0, 26), `Immutable ${name} is not an address`);
+    return ethers.getAddress(ethers.dataSlice(word, 12));
+}
+
+/**
+ * Check the contracts the AgglayerBridge constructor deploys, in this order: TokenWrappedBridgeUpgradeable
+ * (`wrappedTokenBridgeImplementation`, CREATE nonce 1) and BridgeLib (`bridgeLib`, CREATE nonce 2).
+ * Each immutable must point to the contract created by the implementation itself, and that contract must carry
+ * the runtime bytecode of the same build-info. Otherwise an implementation with the genuine runtime but other
+ * immutables would pass the runtime check, and every wrapped token created after the upgrade would point to an
+ * implementation chosen by whoever deployed it.
+ * @param implementationAddress bridge implementation address
+ * @param code bridge implementation runtime bytecode
+ * @param template compiler output of the bridge (`evm.deployedBytecode`)
+ * @param buildInfo Hardhat build-info the bridge was compiled in
+ */
+export async function checkBridgeConstructorDeployments(
+    implementationAddress: string,
+    code: string,
+    template: RuntimeTemplate,
+    buildInfo: any,
+) {
+    const result: Record<string, string> = {};
+    const dependencies: [string, number, string[]][] = [
+        ['wrappedTokenBridgeImplementation', 1, TOKEN_WRAPPED_CONTRACT],
+        ['bridgeLib', 2, BRIDGE_LIB_CONTRACT],
+    ];
+    // eslint-disable-next-line no-restricted-syntax
+    for (const [name, nonce, [sourceName, contractName]] of dependencies) {
+        const address = readAddressImmutable(code, template, buildInfo, name);
+        const expected = ethers.getCreateAddress({ from: implementationAddress, nonce });
+        assert(
+            address === expected,
+            `${name} is ${address}, not the ${contractName} created by the implementation (${expected})`,
+        );
+        const artifact = buildInfo.output.contracts[sourceName]?.[contractName];
+        assert(artifact, `${contractName} is missing from the bridge build-info`);
+        // eslint-disable-next-line no-await-in-loop
+        const dependencyCode = await ethers.provider.getCode(address);
+        assert(
+            matchesRuntimeBytecode(dependencyCode, artifact.evm.deployedBytecode),
+            `${contractName} bytecode mismatch`,
+        );
+        result[name] = address;
+    }
+    return result as { wrappedTokenBridgeImplementation: string; bridgeLib: string };
+}

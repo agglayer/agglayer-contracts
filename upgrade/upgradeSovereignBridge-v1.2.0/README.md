@@ -162,7 +162,7 @@ Update `upgrade_parameters.json` with the following values:
 
 ## Version Check
 
-The direct modular upgrade accepts only `version() == "v1.2.0"` and runtime bytecode matching the frozen Hardhat baseline, masking only compiler-declared immutable address locations. Unknown versions, already-upgraded `v1.3.0`, and different builds with the same version string are rejected. There is no catch-all fallback to a legacy version getter.
+The direct modular upgrade accepts only `version() == "v1.2.0"` and runtime bytecode matching the frozen Hardhat baseline, masking only compiler-declared immutable address locations. The new implementation is matched the same way, so its immutables are checked separately: `wrappedTokenBridgeImplementation`, `bridgeLib` and `bridgeModule` must be the contracts its constructor created (CREATE nonces 1, 2 and 3), with the runtime of the same build-info, and every reference of an immutable must hold the same address. Unknown versions, already-upgraded `v1.3.0`, and different builds with the same version string are rejected. There is no catch-all fallback to a legacy version getter.
 
 Older `v1.0.0`, `v1.1.0`, `v10.1.2`, and Etrog deployments need their separately validated migration path or a separately archived and tested source baseline. They are not automatically considered compatible with this upgrade. Git `unsafeMode` never bypasses ABI, storage, chain ID, or bytecode checks.
 
