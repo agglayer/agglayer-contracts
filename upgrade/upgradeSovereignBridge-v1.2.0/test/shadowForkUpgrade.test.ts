@@ -6,7 +6,13 @@ import { ethers, network, upgrades } from 'hardhat';
 import { time, reset, setBalance } from '@nomicfoundation/hardhat-network-helpers';
 import { logger } from '../../../src/logger';
 import baseline from '../../previousVersions/bridge/snapshots/AgglayerBridgeL2.v1.2.0.json';
-import { TARGET_BRIDGE_VERSION, checkDeployedBridgeImplementation, matchesRuntimeBytecode } from '../bridgeUpgrade';
+import {
+    TARGET_BRIDGE_VERSION,
+    checkDeployedBridgeImplementation,
+    checkPreparedBridgeUpgrade,
+    matchesRuntimeBytecode,
+} from '../bridgeUpgrade';
+import { readGovernanceState } from '../../bridgeUpgradeUtils';
 
 async function main() {
     assert(network.name === 'hardhat', 'Fork validation must run on the in-process Hardhat network');
@@ -73,6 +79,13 @@ async function main() {
         balance: await ethers.provider.getBalance(bridgeAddress),
     });
     const before = await readState();
+    // Send only the operation rebuilt from onchain data, and check the batch leaves governance unchanged
+    await checkPreparedBridgeUpgrade(output);
+    const readGovernance = () =>
+        readGovernanceState([bridgeAddress], output.proxyAdminAddress, output.timelockContractAddress, [
+            timelockAdminAddress,
+        ]);
+    const governanceBefore = await readGovernance();
     // Governance is impersonated only on the in-process fork; the source RPC receives no transactions.
     await ethers.provider.send('hardhat_impersonateAccount', [timelockAdminAddress]);
     try {
@@ -87,6 +100,7 @@ async function main() {
             output.bridgeImplementationAddress,
         );
         expect(await readState()).to.deep.equal(before);
+        expect(await readGovernance()).to.deep.equal(governanceBefore);
     } finally {
         await ethers.provider.send('hardhat_stopImpersonatingAccount', [timelockAdminAddress]);
     }
