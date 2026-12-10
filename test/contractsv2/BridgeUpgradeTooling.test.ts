@@ -7,8 +7,10 @@ import { getPreviousBridgeFactory } from '../../tools/bridgeCompatibility/previo
 import {
     buildBridgeUpgradeOperation,
     checkDeployedBridgeImplementation,
+    checkPreparedBridgeUpgrade,
     preflightBridgeUpgrade,
 } from '../../upgrade/upgradeSovereignBridge-v1.2.0/bridgeUpgrade';
+import { readGovernanceState } from '../../upgrade/bridgeUpgradeUtils';
 
 async function deployFixture() {
     const [deployer] = await ethers.getSigners();
@@ -109,6 +111,78 @@ describeProduction('Sovereign bridge upgrade tooling', () => {
         await expect(checkDeployedBridgeImplementation(implementation.target as string)).to.be.rejectedWith(
             'TokenWrappedBridgeUpgradeable bytecode mismatch',
         );
+    });
+
+    it('accepts only the prepared operation rebuilt from onchain data', async () => {
+        const { parameters, admin, deployer } = await loadFixture(deployFixture);
+        const preflight = await preflightBridgeUpgrade(parameters);
+        const implementation = await (await ethers.getContractFactory('AgglayerBridgeL2')).deploy();
+        const operation = buildBridgeUpgradeOperation(preflight, implementation.target as string);
+        // Same shape as upgradeSovereignBridge.ts writes it
+        const output = JSON.parse(
+            JSON.stringify({
+                ...preflight,
+                ...operation,
+                bridgeImplementationAddress: implementation.target,
+                inputs: { bridgeL2Address: preflight.bridgeL2Address },
+            }),
+        );
+        await checkPreparedBridgeUpgrade(output);
+
+        // The upgrade plus a ProxyAdmin ownership transfer, in one batch
+        const timelockInterface = new ethers.Interface([
+            'function scheduleBatch(address[] targets,uint256[] values,bytes[] payloads,bytes32 predecessor,bytes32 salt,uint256 delay)',
+        ]);
+        const transferOwnership = admin.interface.encodeFunctionData('transferOwnership', [deployer.address]);
+        const maliciousSchedule = timelockInterface.encodeFunctionData('scheduleBatch', [
+            [admin.target, admin.target],
+            [0, 0],
+            [operation.decodedScheduleData.data, transferOwnership],
+            ethers.ZeroHash,
+            preflight.salt,
+            preflight.timelockDelay,
+        ]);
+        await expect(checkPreparedBridgeUpgrade({ ...output, scheduleData: maliciousSchedule })).to.be.rejectedWith(
+            'Output scheduleData is not the expected upgrade operation',
+        );
+        await expect(
+            checkPreparedBridgeUpgrade({ ...output, executeData: `${output.executeData}00` }),
+        ).to.be.rejectedWith('Output executeData is not the expected upgrade operation');
+        await expect(
+            checkPreparedBridgeUpgrade({
+                ...output,
+                decodedScheduleData: { ...output.decodedScheduleData, target: deployer.address },
+            }),
+        ).to.be.rejectedWith('Output decodedScheduleData is not the expected upgrade operation');
+        await expect(
+            checkPreparedBridgeUpgrade({ ...output, timelockContractAddress: deployer.address }),
+        ).to.be.rejectedWith('Output timelock is not the ProxyAdmin owner');
+        // Another implementation changes the rebuilt operation
+        await expect(
+            checkPreparedBridgeUpgrade({ ...output, bridgeImplementationAddress: deployer.address }),
+        ).to.be.rejectedWith('Output operationId is not the expected upgrade operation');
+    });
+
+    it('records the governance state a batch must leave unchanged', async () => {
+        const { parameters, admin, timelock, deployer } = await loadFixture(deployFixture);
+        const [, other] = await ethers.getSigners();
+        const read = () =>
+            readGovernanceState([parameters.bridgeL2Address], admin.target as string, timelock.target as string, [
+                deployer.address,
+            ]);
+        const before = await read();
+        expect(before.proxyAdmins).to.deep.equal([admin.target]);
+        expect(before.proxyAdminOwner).to.equal(timelock.target);
+        expect(before.minDelay).to.equal('60');
+        expect(before.roles[`PROPOSER_ROLE:${deployer.address}`]).to.equal(true);
+        expect(await read()).to.deep.equal(before);
+        await timelock.grantRole(ethers.id('PROPOSER_ROLE'), timelock.target);
+        expect(await read()).to.not.deep.equal(before);
+        await timelock.revokeRole(ethers.id('PROPOSER_ROLE'), timelock.target);
+        expect(await read()).to.deep.equal(before);
+        // A role granted to an account outside the list is not recorded: the list must hold every governance account
+        await timelock.grantRole(ethers.id('PROPOSER_ROLE'), other.address);
+        expect(await read()).to.deep.equal(before);
     });
 
     it('verifies the immutable module and executes the generated timelock operation', async () => {

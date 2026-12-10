@@ -270,12 +270,14 @@ npx hardhat run ./upgrade/upgradeSovereignBridge-v1.2.0/test/shadowForkUpgrade.t
 
 1. Checks the source chain and forks at the implementation deployment block; a failed fork aborts immediately
 2. Verifies the timelock configuration and roles
-3. Impersonates the timelock admin account
-4. Sends the schedule transaction
-5. Fast-forwards time to bypass the timelock delay
-6. Sends the execute transaction
-7. Validates the bridge version upgraded correctly
-8. Verifies all fixed bridge storage slots and selected mapping slots, tree root, dynamic metadata, and ETH balance are preserved
+3. Rebuilds the timelock operation from onchain data (proxy, ProxyAdmin, timelock, implementation, delay, salt) and requires `scheduleData`, `executeData`, `operationId` and `decodedScheduleData` to be byte-equal to `upgrade_output.json`. Any other calldata (e.g. a batch that also transfers the ProxyAdmin ownership) is rejected before anything is sent
+4. Impersonates the timelock admin account
+5. Sends the schedule transaction
+6. Fast-forwards time to bypass the timelock delay
+7. Sends the execute transaction
+8. Validates the bridge version upgraded correctly
+9. Verifies all fixed bridge storage slots and selected mapping slots, tree root, dynamic metadata, and ETH balance are preserved
+10. Verifies governance is unchanged: the bridge proxy admin, the ProxyAdmin owner, the timelock min delay, and the timelock roles of the timelock admin account, the timelock itself and `address(0)`
 
 This script must run with the default local `hardhat` network, never `--network custom`. It impersonates governance only on the local fork. A target RPC and governance address are required; local tests are not a substitute for this chain-specific fork or independent security review.
 

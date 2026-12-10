@@ -133,3 +133,40 @@ export function buildBridgeUpgradeOperation(
 ) {
     return buildProxyUpgradeOperation(preflight, implementationAddress);
 }
+
+/**
+ * Rebuild the timelock operation of a prepared upgrade from onchain data and require it to be byte-equal to the one
+ * in upgrade_output.json, before anything is sent. The shadow fork test would otherwise execute whatever calldata the
+ * output holds (e.g. the upgrade plus a ProxyAdmin ownership transfer) and still pass its post-upgrade checks.
+ * Run it on a chain at the block the output was prepared at (`implementationDeployBlockNumber`).
+ * @param output upgrade_output.json written by upgradeSovereignBridge.ts
+ */
+export async function checkPreparedBridgeUpgrade(output: any) {
+    const { chainId } = await ethers.provider.getNetwork();
+    const preflight = await preflightBridgeUpgrade({
+        bridgeL2Address: output.inputs.bridgeL2Address,
+        // The fork runs under the local chain ID; the caller checks the source chain ID
+        expectedChainId: chainId.toString(),
+        timelockDelay: output.timelockDelay,
+        timelockSalt: output.salt,
+    });
+    const operation = buildBridgeUpgradeOperation(preflight, output.bridgeImplementationAddress);
+    assert(preflight.proxyAdminAddress === output.proxyAdminAddress, 'Output ProxyAdmin is not the proxy admin');
+    assert(
+        preflight.timelockContractAddress === output.timelockContractAddress,
+        'Output timelock is not the ProxyAdmin owner',
+    );
+    assert(
+        preflight.previousImplementationAddress === output.previousImplementationAddress,
+        'Output previous implementation is not the proxy implementation',
+    );
+    assert(output.operationId === operation.operationId, 'Output operationId is not the expected upgrade operation');
+    assert(output.scheduleData === operation.scheduleData, 'Output scheduleData is not the expected upgrade operation');
+    assert(output.executeData === operation.executeData, 'Output executeData is not the expected upgrade operation');
+    assert.deepStrictEqual(
+        output.decodedScheduleData,
+        operation.decodedScheduleData,
+        'Output decodedScheduleData is not the expected upgrade operation',
+    );
+    return { preflight, operation };
+}

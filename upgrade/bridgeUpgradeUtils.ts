@@ -227,3 +227,51 @@ export async function checkBridgeConstructorDeployments(
     }
     return result as { wrappedTokenBridgeImplementation: string; bridgeLib: string };
 }
+
+const TIMELOCK_ROLES = ['TIMELOCK_ADMIN_ROLE', 'PROPOSER_ROLE', 'EXECUTOR_ROLE', 'CANCELLER_ROLE'];
+
+/**
+ * Read the governance state an upgrade batch must not change: the ERC-1967 admin of each proxy, the ProxyAdmin
+ * owner, the timelock min delay, and the timelock roles of the given accounts (the open executor role included).
+ * Take it before scheduling and compare it after executing: matching the upgraded implementation and storage does
+ * not show that the batch made no other call.
+ * @param proxies upgraded proxies
+ * @param proxyAdminAddress ProxyAdmin of the proxies
+ * @param timelockAddress timelock that owns the ProxyAdmin
+ * @param accounts accounts whose timelock roles are recorded
+ */
+export async function readGovernanceState(
+    proxies: string[],
+    proxyAdminAddress: string,
+    timelockAddress: string,
+    accounts: string[],
+) {
+    const proxyAdmin = new ethers.Contract(
+        proxyAdminAddress,
+        ['function owner() view returns (address)'],
+        ethers.provider,
+    );
+    const timelock = new ethers.Contract(
+        timelockAddress,
+        [
+            'function getMinDelay() view returns (uint256)',
+            'function hasRole(bytes32 role,address account) view returns (bool)',
+        ],
+        ethers.provider,
+    );
+    const roles: Record<string, boolean> = {};
+    // eslint-disable-next-line no-restricted-syntax
+    for (const account of [...accounts, timelockAddress, ethers.ZeroAddress]) {
+        // eslint-disable-next-line no-restricted-syntax
+        for (const role of TIMELOCK_ROLES) {
+            // eslint-disable-next-line no-await-in-loop
+            roles[`${role}:${ethers.getAddress(account)}`] = await timelock.hasRole(ethers.id(role), account);
+        }
+    }
+    return {
+        proxyAdmins: await Promise.all(proxies.map((proxy) => upgrades.erc1967.getAdminAddress(proxy))),
+        proxyAdminOwner: (await proxyAdmin.owner()) as string,
+        minDelay: ((await timelock.getMinDelay()) as bigint).toString(),
+        roles,
+    };
+}

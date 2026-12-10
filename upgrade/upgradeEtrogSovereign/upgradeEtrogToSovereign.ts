@@ -7,7 +7,8 @@ import { ethers, upgrades } from 'hardhat';
 import * as dotenv from 'dotenv';
 import { logger } from '../../src/logger';
 import { TimelockController } from '../../typechain-types';
-import { genTimelockOperation, decodeScheduleData } from '../utils';
+import { decodeScheduleData } from '../utils';
+import { buildEtrogUpgradeBatch } from './buildUpgradeBatch';
 import { checkParams, getDeployerFromParameters, getProviderAdjustingMultiplierGas } from '../../src/utils';
 
 import upgradeParameters from './upgrade_parameters.json';
@@ -155,63 +156,24 @@ async function main() {
 
     // Create schedule and execute operation
     logger.info('Create schedule and execute operation');
-    logger.info('Operation Bridge');
-
-    const operationBridge = genTimelockOperation(
-        proxyAdmin.target,
-        0, // value
-        proxyAdmin.interface.encodeFunctionData('upgradeAndCall', [
-            bridgeL2Address,
-            impBridge,
-            newBridgeFactory.interface.encodeFunctionData(
-                'initializeFromEtrog(address,address,address,address,address[],uint128)',
-                [
-                    bridgeManager,
-                    emergencyBridgePauserAddress,
-                    emergencyBridgeUnpauserAddress,
-                    proxiedTokensManagerAddress,
-                    tokenAddresses,
-                    initNativeSupply,
-                ],
-            ),
-        ]), // data
-        ethers.ZeroHash, // predecessor
-        salt, // salt
-    );
-    logger.info('Operation GER');
-    const operationGER = genTimelockOperation(
-        proxyAdmin.target,
-        0, // value
-        proxyAdmin.interface.encodeFunctionData('upgradeAndCall', [
-            gerL2Address,
-            impGER,
-            newGerFactory.interface.encodeFunctionData('initialize(address,address)', [
-                globalExitRootUpdater,
-                globalExitRootRemover,
-            ]),
-        ]), // data
-        ethers.ZeroHash, // predecessor
-        salt, // salt
-    );
-    logger.info('scheduleData & executeData');
-    // Schedule operation
-    const scheduleData = timelockContractFactory.interface.encodeFunctionData('scheduleBatch', [
-        [operationBridge.target, operationGER.target],
-        [operationBridge.value, operationGER.value],
-        [operationBridge.data, operationGER.data],
-        ethers.ZeroHash, // predecessor
-        salt, // salt
+    const { scheduleData, executeData } = await buildEtrogUpgradeBatch({
+        proxyAdminAddress: proxyAdmin.target as string,
+        bridgeL2Address,
+        gerL2Address,
+        bridgeImplementationAddress: impBridge as string,
+        gerImplementationAddress: impGER as string,
+        bridgeInitParams: {
+            bridgeManager,
+            emergencyBridgePauserAddress,
+            emergencyBridgeUnpauserAddress,
+            proxiedTokensManagerAddress,
+        },
+        gerInitParams: { globalExitRootUpdater, globalExitRootRemover },
+        tokenAddresses,
+        initNativeSupply,
+        salt,
         timelockDelay,
-    ]);
-
-    // Execute operation
-    const executeData = timelockContractFactory.interface.encodeFunctionData('executeBatch', [
-        [operationBridge.target, operationGER.target],
-        [operationBridge.value, operationGER.value],
-        [operationBridge.data, operationGER.data],
-        ethers.ZeroHash, // predecessor
-        salt, // salt
-    ]);
+    });
 
     logger.info({ scheduleData });
     logger.info({ executeData });

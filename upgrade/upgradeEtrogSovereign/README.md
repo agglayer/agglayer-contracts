@@ -230,3 +230,5 @@ or
 ```bash
 ./upgrade/upgradeEtrogSovereign/test/shadow_fork_upgrade.sh
 ```
+
+Before sending anything, the test rebuilds the batch from `upgrade_parameters.json` (bridge and GER init parameters, `timelockSalt`, `timelockDelay`), the tokens file (`pathTokensJson`, or the `tokens.json` written by the script), the implementation addresses and onchain data (GER and ProxyAdmin of the bridge). It requires `scheduleData`, `executeData` and `decodedScheduleData` to be byte-equal to `upgrade_output.json`, so the reviewed parameters are the ones executed and no other call can be added. After execution it checks that the proxy admins of the bridge and GER, the ProxyAdmin owner, the timelock min delay and the timelock roles (timelock admin account, timelock, `address(0)`) are unchanged. `upgradeEtrogToSovereign.ts` and the test build the batch with the same function (`buildUpgradeBatch.ts`).
