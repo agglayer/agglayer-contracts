@@ -65,6 +65,7 @@ It reads `upgrade_output.json` and fails if:
 - the batch does not add the deployed AggchainFEP / AggchainECDSAMultisig implementations, or updates a rollup to a rollup type other than the predicted AggchainFEP one
 - the onchain `rollupTypeCount` is no longer the one the IDs were predicted from. Do **not** execute: cancel the batch and run `upgradeV13.ts` again
 - another pending timelock operation calls `addNewRollupType` (cancel it, or execute the batch first)
+- the batch does not upgrade the bridge to the deployed implementation, its runtime does not match the `AgglayerBridge` Hardhat artifact, or its `wrappedTokenBridgeImplementation` / `bridgeLib` immutables are not the `TokenWrappedBridgeUpgradeable` / `BridgeLib` it created (CREATE nonces 1 and 2) with the runtime of the same build-info. The runtime comparison masks immutables, so they are checked separately: a wrong wrapped token implementation would back every token wrapped after the upgrade
 
 It warns if the timelock delay has not elapsed yet. Optional environment variables: `UPGRADE_OUTPUT_PATH` (defaults to `upgrade/upgradeV13/upgrade_output.json`) and `SCAN_FROM_BLOCK`, the first block scanned for pending timelock operations (defaults to ~30 days before the implementations deployment).
 

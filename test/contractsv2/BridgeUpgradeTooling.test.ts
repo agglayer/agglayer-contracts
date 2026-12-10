@@ -67,12 +67,60 @@ describeProduction('Sovereign bridge upgrade tooling', () => {
         await expect(preflightBridgeUpgrade(parameters)).to.be.rejectedWith('does not match the archived');
     });
 
+    it('rejects an implementation whose wrapped token or BridgeLib immutable was replaced', async () => {
+        await loadFixture(deployFixture);
+        const implementation = await (await ethers.getContractFactory('AgglayerBridgeL2')).deploy();
+        const implementationAddress = implementation.target as string;
+        const code = await ethers.provider.getCode(implementationAddress);
+        // Any contract chosen by the deployer, here a token wrapper deployed outside the bridge constructor
+        const fake = await (await ethers.getContractFactory('TokenWrappedBridgeUpgradeable')).deploy();
+        const fakeWord = (fake.target as string).toLowerCase().slice(2);
+        const replaceWord = async (address: string) => {
+            const word = address.toLowerCase().slice(2);
+            expect(code.split(word).length).to.equal(2);
+            await ethers.provider.send('hardhat_setCode', [implementationAddress, code.replace(word, fakeWord)]);
+        };
+
+        await replaceWord(await implementation.getWrappedTokenBridgeImplementation());
+        await expect(checkDeployedBridgeImplementation(implementationAddress)).to.be.rejectedWith(
+            'wrappedTokenBridgeImplementation is',
+        );
+        // bridgeLib has several references: replacing a single one is caught as well
+        await ethers.provider.send('hardhat_setCode', [implementationAddress, code]);
+        const bridgeLibWord = (await implementation.bridgeLib()).toLowerCase().slice(2);
+        await ethers.provider.send('hardhat_setCode', [implementationAddress, code.replace(bridgeLibWord, fakeWord)]);
+        await expect(checkDeployedBridgeImplementation(implementationAddress)).to.be.rejectedWith(
+            'Immutable bridgeLib references disagree',
+        );
+        await ethers.provider.send('hardhat_setCode', [
+            implementationAddress,
+            code.split(bridgeLibWord).join(fakeWord),
+        ]);
+        await expect(checkDeployedBridgeImplementation(implementationAddress)).to.be.rejectedWith('bridgeLib is');
+    });
+
+    it('rejects a constructor-deployed contract with other bytecode', async () => {
+        await loadFixture(deployFixture);
+        const implementation = await (await ethers.getContractFactory('AgglayerBridgeL2')).deploy();
+        const wrappedToken = await implementation.getWrappedTokenBridgeImplementation();
+        const code = ethers.getBytes(await ethers.provider.getCode(wrappedToken));
+        code[code.length - 3] ^= 1;
+        await ethers.provider.send('hardhat_setCode', [wrappedToken, ethers.hexlify(code)]);
+        await expect(checkDeployedBridgeImplementation(implementation.target as string)).to.be.rejectedWith(
+            'TokenWrappedBridgeUpgradeable bytecode mismatch',
+        );
+    });
+
     it('verifies the immutable module and executes the generated timelock operation', async () => {
         const { parameters, proxy, timelock, deployer } = await loadFixture(deployFixture);
         const preflight = await preflightBridgeUpgrade(parameters);
         const implementation = await (await ethers.getContractFactory('AgglayerBridgeL2')).deploy();
         const verified = await checkDeployedBridgeImplementation(implementation.target as string);
         expect(await ethers.provider.getCode(verified.moduleAddress)).not.to.equal('0x');
+        expect(verified.wrappedTokenBridgeImplementation).to.equal(
+            await implementation.getWrappedTokenBridgeImplementation(),
+        );
+        expect(verified.bridgeLib).to.equal(await implementation.bridgeLib());
         const operation = buildBridgeUpgradeOperation(preflight, implementation.target as string);
         await deployer.sendTransaction({ to: timelock.target, data: operation.scheduleData });
         expect(await timelock.isOperationPending(operation.operationId)).to.equal(true);

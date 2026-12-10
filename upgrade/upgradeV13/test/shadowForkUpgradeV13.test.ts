@@ -159,6 +159,23 @@ describeFork('Shadow fork: SC v13 L1 upgrade', function () {
         expect(check.errors[0]).to.include('calls addNewRollupType');
         await snapshot.restore();
 
+        // The check fails if the bridge implementation points to a wrapped token implementation it did not create
+        snapshot = await takeSnapshot();
+        const bridgeImplementationCode = await ethers.provider.getCode(output.deployedContracts.bridgeImplementation);
+        const wrappedTokenWord = output.deployedContracts.wrappedTokenBridgeImplementation.toLowerCase().slice(2);
+        const fakeWrappedToken = await (await ethers.getContractFactory('TokenWrappedBridgeUpgradeable')).deploy();
+        await ethers.provider.send('hardhat_setCode', [
+            output.deployedContracts.bridgeImplementation,
+            bridgeImplementationCode.replace(
+                wrappedTokenWord,
+                (fakeWrappedToken.target as string).toLowerCase().slice(2),
+            ),
+        ]);
+        check = await checkBeforeExecute(output);
+        expect(check.errors.length).to.equal(1);
+        expect(check.errors[0]).to.include('wrappedTokenBridgeImplementation is');
+        await snapshot.restore();
+
         const receipt = await (
             await operator.sendTransaction({ to: timelockAddress, data: output.executeData })
         ).wait();
