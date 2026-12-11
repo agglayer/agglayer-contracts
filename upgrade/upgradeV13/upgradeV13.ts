@@ -7,7 +7,8 @@ import hre, { artifacts, ethers, upgrades } from 'hardhat';
 import { logger } from '../../src/logger';
 import { checkParams, getProviderAdjustingMultiplierGas, getDeployerFromParameters } from '../../src/utils';
 import { assertCompatibleStorage } from '../../tools/bridgeCompatibility/storageLayout';
-import l1BridgeBaseline from '../previousVersions/bridge/snapshots/AgglayerBridge.v1.1.0.json';
+import l1BridgeBaseline from '../previousVersions/bridge/snapshots/AgglayerBridge.v1.1.0.l1.json';
+import { matchesRuntimeBytecode, RuntimeTemplate } from '../bridgeUpgradeUtils';
 import {
     genTimelockOperation,
     genTimelockBatchOperation,
@@ -42,6 +43,20 @@ const AGGCHAIN_TYPE_FEP = '0x0001';
 // AggchainFEP v3.0.0 proxies are initialized up to version 3 (v3.1.0 has no migration initializer)
 const FEP_V3_INITIALIZED_VERSION = 3n;
 
+/**
+ * Functions of the L1 AgglayerBridge v1.1.0 build deployed on L1 (agglayer-contracts v12.1.x) that v1.1.1 no longer has.
+ * Any other ABI difference between the deployed build and the new implementation makes the script fail.
+ */
+export const L1_BRIDGE_REMOVED_FUNCTIONS = [
+    'BRIDGE_VERSION()',
+    'calculateRoot(bytes32,bytes32[32],uint32)',
+    'getLeafValue(uint8,uint32,address,uint32,address,uint256,bytes32)',
+    'initialize()',
+    'proxiedTokensManager()',
+    'verifyMerkleProof(bytes32,bytes32[32],uint32,bytes32)',
+    'wrappedTokenBytecodeStorer()',
+];
+
 const ERC1967_IMPLEMENTATION_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 const ERC1967_ADMIN_SLOT = '0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103';
 
@@ -68,6 +83,75 @@ async function initializedVersion(contractAddress: string) {
     return BigInt(await ethers.provider.getStorage(contractAddress, 0)) & 0xffn;
 }
 
+const abiEntryKey = (entry: any) => {
+    const type = (input: any): string =>
+        input.type.startsWith('tuple')
+            ? `(${input.components.map(type).join(',')})${input.type.slice('tuple'.length)}`
+            : input.type;
+    return `${entry.type} ${entry.name ?? ''}(${(entry.inputs ?? []).map(type).join(',')})`;
+};
+
+/**
+ * Check the new AgglayerBridge build against the v1.1.0 build deployed on L1:
+ * - storage layout compatible
+ * - ABI unchanged except the functions listed in L1_BRIDGE_REMOVED_FUNCTIONS
+ * @param current compiler output of the new AgglayerBridge (abi and storageLayout)
+ */
+export function checkL1BridgeCompatibility(current: { abi: any[]; storageLayout: any }) {
+    assertCompatibleStorage(l1BridgeBaseline.storageLayout as any, current.storageLayout);
+
+    const previous = new Map(l1BridgeBaseline.abi.map((entry: any) => [abiEntryKey(entry), entry]));
+    const next = new Map(current.abi.map((entry: any) => [abiEntryKey(entry), entry]));
+    const removed = [...previous.keys()].filter((key) => !next.has(key)).sort();
+    const added = [...next.keys()].filter((key) => !previous.has(key)).sort();
+    const changed = [...previous.keys()].filter(
+        (key) => next.has(key) && JSON.stringify(previous.get(key)) !== JSON.stringify(next.get(key)),
+    );
+    assert.deepStrictEqual(
+        removed,
+        L1_BRIDGE_REMOVED_FUNCTIONS.map((signature) => `function ${signature}`).sort(),
+        'AgglayerBridge removes functions other than the declared ones',
+    );
+    assert.deepStrictEqual(added, [], 'AgglayerBridge adds ABI entries');
+    assert.deepStrictEqual(changed, [], 'AgglayerBridge changes ABI entries');
+}
+
+/**
+ * Check that the L1 bridge implementation is the archived v1.1.0 build.
+ * Executable bytes must match exactly (immutables zeroed). The metadata hash may differ (spec runs a build of the
+ * same code from other source text): that is logged.
+ * @param bridgeAddress L1 bridge proxy
+ * @returns the implementation address
+ */
+export async function checkL1BridgeImplementation(bridgeAddress: string) {
+    const implementation = await readImplementation(bridgeAddress);
+    const code = await ethers.provider.getCode(implementation);
+    const template: RuntimeTemplate = {
+        object: l1BridgeBaseline.deployedBytecode.slice(2),
+        immutableReferences: l1BridgeBaseline.immutableReferences,
+    };
+    if (matchesRuntimeBytecode(code, template)) {
+        return implementation;
+    }
+    // Drop the CBOR metadata (its length is in the last 2 bytes) and compare the executable bytes
+    const withoutMetadata = (hex: string) => {
+        const bytes = ethers.getBytes(hex);
+        const metadataLength = (bytes[bytes.length - 2] << 8) + bytes[bytes.length - 1] + 2;
+        return ethers.hexlify(bytes.slice(0, bytes.length - metadataLength));
+    };
+    const expected = `0x${template.object}`;
+    assert(
+        ethers.dataLength(code) === ethers.dataLength(expected) &&
+            matchesRuntimeBytecode(withoutMetadata(code), {
+                object: withoutMetadata(expected).slice(2),
+                immutableReferences: template.immutableReferences,
+            }),
+        `L1 bridge implementation ${implementation} is not the archived AgglayerBridge ${l1BridgeBaseline.version} build`,
+    );
+    logger.warn(`L1 bridge implementation ${implementation}: same code as the archived build, different metadata hash`);
+    return implementation;
+}
+
 /**
  * Check the storage layout of the new implementations against the deployed ones
  */
@@ -83,13 +167,10 @@ export async function checkStorageLayouts(managerConstructorArgs: string[]) {
         unsafeAllow: ['constructor', 'state-variable-immutable'],
     });
 
-    // AgglayerBridge v1.1.0 is kept as a frozen snapshot in upgrade/previousVersions/bridge
-    const bridgeContract = `${l1BridgeBaseline.sourceName}:${l1BridgeBaseline.contractName}`;
-    const buildInfo = await artifacts.getBuildInfo(bridgeContract);
+    // AgglayerBridge v1.1.0 deployed on L1 is kept as a frozen snapshot in upgrade/previousVersions/bridge
+    const buildInfo = await artifacts.getBuildInfo('contracts/AgglayerBridge.sol:AgglayerBridge');
     assert(buildInfo, 'Compile AgglayerBridge with Hardhat first');
-    const bridge = buildInfo.output.contracts[l1BridgeBaseline.sourceName][l1BridgeBaseline.contractName] as any;
-    assert.deepStrictEqual(bridge.abi, l1BridgeBaseline.abi, 'AgglayerBridge ABI differs from v1.1.0');
-    assertCompatibleStorage(l1BridgeBaseline.storageLayout as any, bridge.storageLayout);
+    checkL1BridgeCompatibility(buildInfo.output.contracts['contracts/AgglayerBridge.sol'].AgglayerBridge as any);
 }
 
 /**
@@ -129,6 +210,9 @@ export async function upgradeV13(upgradeParameters: UpgradeV13Parameters) {
         'Unexpected AgglayerManager version',
     );
     assert.equal(await bridgeContract.version(), PREVIOUS_VERSIONS.bridge, 'Unexpected AgglayerBridge version');
+    // Two builds answer v1.1.0: the live implementation must be the archived L1 one
+    const previousBridgeImplementation = await checkL1BridgeImplementation(bridgeAddress);
+    logger.info(`Bridge implementation: ${previousBridgeImplementation} (archived L1 v1.1.0 build)`);
 
     // Both proxies share the ProxyAdmin, owned by the timelock
     const proxyAdminAddress = addressFromSlot(

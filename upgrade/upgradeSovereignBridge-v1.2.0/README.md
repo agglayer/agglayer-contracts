@@ -48,6 +48,7 @@ Both original contracts and all their dependencies are explicitly preserved unde
 - `contracts/sovereignChains/AgglayerBridgeL2.sol`: the complete original L2 `v1.2.0` Solidity implementation, inheriting the preserved L1 source, not the current contract.
 - All original `contracts/` and `@openzeppelin/` imports are stored beside those files with their original paths.
 - `snapshots/AgglayerBridge.v1.1.0.json` and `snapshots/AgglayerBridgeL2.v1.2.0.json`: compiler input, ABI, bytecode, immutable references, and storage-layout baselines. L1 uses optimizer runs 100; L2 uses runs 9. Both use Solidity 0.8.28 and Shanghai.
+- `snapshots/AgglayerBridge.v1.1.0.json` is the `AgglayerBridge` source that `AgglayerBridgeL2` v1.2.0 was built on (v12.2.x). It is not the v1.1.0 build deployed on L1: that one is `snapshots/AgglayerBridge.v1.1.0.l1.json` (agglayer-contracts v12.1.6, with `BRIDGE_VERSION()`, `wrappedTokenBytecodeStorer()` and the Merkle helpers), used by `upgradeV13`.
 
 `tools/bridgeCompatibility/previousVersions.ts` reads these `.sol` files from disk and compiles them with Hardhat's Solidity compiler tasks. Tests use the resulting factories and layouts. The JSON bytecodes are only reproducibility assertions: both creation and runtime bytecode must match exactly. The frozen sources are outside the current production source directory to avoid duplicate contract names and changing their original import paths.
 
