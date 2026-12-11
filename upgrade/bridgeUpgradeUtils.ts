@@ -12,7 +12,9 @@ export interface ProxyUpgradeParameters {
     timelockSalt?: string;
 }
 
-interface PreviousImplementation {
+export interface PreviousImplementation {
+    // Identifies the archived build when several builds answer the same version() (e.g. its release tag)
+    name?: string;
     version: string;
     deployedBytecode: string;
     immutableReferences: ImmutableReferences;
@@ -32,11 +34,23 @@ export function matchesRuntimeBytecode(code: string, template: RuntimeTemplate) 
     return ethers.hexlify(actual) === ethers.hexlify(expected);
 }
 
+/**
+ * Preflight a proxy upgrade from one of the archived builds of the source version.
+ * @param baselines accepted archived builds; all must share version(). The implementation must match one exactly
+ *  (only compiler-recorded immutables are masked).
+ */
 export async function preflightProxyUpgrade(
     parameters: ProxyUpgradeParameters,
-    baseline: PreviousImplementation,
+    baselines: PreviousImplementation | PreviousImplementation[],
     targetVersion: string,
 ) {
+    const accepted = Array.isArray(baselines) ? baselines : [baselines];
+    assert(accepted.length > 0, 'No archived baseline');
+    const [baseline] = accepted;
+    assert(
+        accepted.every((entry) => entry.version === baseline.version),
+        'Archived baselines must share the same version',
+    );
     assert(parameters.expectedChainId !== undefined, 'expectedChainId is required');
     const { chainId } = await ethers.provider.getNetwork();
     assert(chainId === BigInt(parameters.expectedChainId), 'Unexpected chain ID');
@@ -52,13 +66,13 @@ export async function preflightProxyUpgrade(
     // A version string alone does not prove this implementation uses the archived layout.
     const previousImplementationAddress = await upgrades.erc1967.getImplementationAddress(bridgeAddress);
     const previousCode = await ethers.provider.getCode(previousImplementationAddress);
-    assert(
+    const previousBuild = accepted.find((entry) =>
         matchesRuntimeBytecode(previousCode, {
-            object: baseline.deployedBytecode.slice(2),
-            immutableReferences: baseline.immutableReferences,
+            object: entry.deployedBytecode.slice(2),
+            immutableReferences: entry.immutableReferences,
         }),
-        `Existing implementation does not match the archived ${baseline.version} Hardhat bytecode`,
     );
+    assert(previousBuild, `Existing implementation does not match any archived ${baseline.version} Hardhat bytecode`);
     // Read the target proxy directly; a local manifest can describe a different ProxyAdmin.
     const proxyAdminAddress = await upgrades.erc1967.getAdminAddress(bridgeAddress);
     assert((await ethers.provider.getCode(proxyAdminAddress)) !== '0x', 'Expected a ProxyAdmin contract');
@@ -103,6 +117,7 @@ export async function preflightProxyUpgrade(
         targetVersion,
         previousImplementationAddress,
         previousImplementationCodeHash: ethers.keccak256(previousCode),
+        previousBuild: previousBuild.name ?? previousBuild.version,
         proxyAdminAddress,
         timelockContractAddress,
         timelockDelay: timelockDelay.toString(),

@@ -163,7 +163,17 @@ Update `upgrade_parameters.json` with the following values:
 
 ## Version Check
 
-The direct modular upgrade accepts only `version() == "v1.2.0"` and runtime bytecode matching the frozen Hardhat baseline, masking only compiler-declared immutable address locations. The new implementation is matched the same way, so its immutables are checked separately: `wrappedTokenBridgeImplementation`, `bridgeLib` and `bridgeModule` must be the contracts its constructor created (CREATE nonces 1, 2 and 3), with the runtime of the same build-info, and every reference of an immutable must hold the same address. Unknown versions, already-upgraded `v1.3.0`, and different builds with the same version string are rejected. There is no catch-all fallback to a legacy version getter.
+The direct modular upgrade accepts only `version() == "v1.2.0"` and runtime bytecode matching one of the archived Hardhat builds of v1.2.0, masking only compiler-declared immutable address locations. Three different builds answer `v1.2.0`; each is archived and reproduces a live implementation byte for byte:
+
+|    Archived build (`ACCEPTED_BASELINES`)     |                Snapshot                 | Optimizer runs |                     Live on (examples)                      |
+| :------------------------------------------: | :-------------------------------------: | :------------: | :---------------------------------------------------------: |
+|     `AgglayerBridgeL2` v1.2.0 (v12.2.3)      |     `AgglayerBridgeL2.v1.2.0.json`      |       9        |                     katana (mainnet 20)                     |
+|     `AgglayerBridgeL2` v1.2.0 (v12.2.0)      | `AgglayerBridgeL2.v1.2.0-v12.2.0.json`  |       10       | tajirchain-mainnet (mainnet 28), tajir-testnet (cardona 62) |
+| `AgglayerBridgeL2FromEtrog` v1.2.0 (v12.2.3) | `AgglayerBridgeL2FromEtrog.v1.2.0.json` |       9        |                billions-testnet (cardona 32)                |
+
+All three have the same storage layout, and each is checked against the v1.3.0 layout. `AgglayerBridgeL2FromEtrog` only adds `initializeFromEtrog`, which was already used when the chain was upgraded from Etrog; it is upgraded to the same `AgglayerBridgeL2` v1.3.0. The preflight reports the matched build as `previousBuild`.
+
+Rule for future releases: bump `version()` on every change that affects the bytecode of a deployed bridge, and give a variant contract (such as `AgglayerBridgeL2FromEtrog`) its own version. Otherwise each extra build with the same version must be archived here before its chains can be upgraded. The new implementation is matched the same way, so its immutables are checked separately: `wrappedTokenBridgeImplementation`, `bridgeLib` and `bridgeModule` must be the contracts its constructor created (CREATE nonces 1, 2 and 3), with the runtime of the same build-info, and every reference of an immutable must hold the same address. Unknown versions, already-upgraded `v1.3.0`, and different builds with the same version string are rejected. There is no catch-all fallback to a legacy version getter.
 
 Older `v1.0.0`, `v1.1.0`, `v10.1.2`, and Etrog deployments need their separately validated migration path or a separately archived and tested source baseline. They are not automatically considered compatible with this upgrade. Git `unsafeMode` never bypasses ABI, storage, chain ID, or bytecode checks.
 

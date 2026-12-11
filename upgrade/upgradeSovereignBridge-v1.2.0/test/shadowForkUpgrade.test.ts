@@ -7,6 +7,7 @@ import { time, reset, setBalance } from '@nomicfoundation/hardhat-network-helper
 import { logger } from '../../../src/logger';
 import baseline from '../../previousVersions/bridge/snapshots/AgglayerBridgeL2.v1.2.0.json';
 import {
+    ACCEPTED_BASELINES,
     TARGET_BRIDGE_VERSION,
     checkDeployedBridgeImplementation,
     checkPreparedBridgeUpgrade,
@@ -35,11 +36,13 @@ async function main() {
     expect(await upgrades.erc1967.getAdminAddress(bridgeAddress)).to.equal(output.proxyAdminAddress);
     const oldCode = await ethers.provider.getCode(output.previousImplementationAddress);
     assert(
-        matchesRuntimeBytecode(oldCode, {
-            object: baseline.deployedBytecode.slice(2),
-            immutableReferences: baseline.immutableReferences,
-        }),
-        'Fork source implementation differs from archived v1.2.0',
+        ACCEPTED_BASELINES.some((accepted) =>
+            matchesRuntimeBytecode(oldCode, {
+                object: accepted.deployedBytecode.slice(2),
+                immutableReferences: accepted.immutableReferences,
+            }),
+        ),
+        'Fork source implementation differs from every archived v1.2.0 build',
     );
     expect(ethers.keccak256(oldCode)).to.equal(output.previousImplementationCodeHash);
     const deployed = await checkDeployedBridgeImplementation(output.bridgeImplementationAddress);
