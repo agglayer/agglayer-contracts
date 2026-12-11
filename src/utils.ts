@@ -150,7 +150,7 @@ export async function getOwnerOfProxyAdminFromProxy(proxyAddress) {
     const proxyAdminFactory = await ethers.getContractFactory(
         '@openzeppelin/contracts4/proxy/transparent/ProxyAdmin.sol:ProxyAdmin',
     );
-    const proxyAdmin = proxyAdminFactory.attach(proxyAdminAddress);
+    const proxyAdmin = proxyAdminFactory.attach(proxyAdminAddress) as any;
     const ownerAddress = await proxyAdmin.owner();
     return ownerAddress;
 }

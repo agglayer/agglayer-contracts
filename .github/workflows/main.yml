@@ -35,5 +35,7 @@ jobs:
               run: sudo apt-get update && sudo apt-get install --yes libusb-1.0-0-dev libudev-dev && npm ci
             - name: test
               run: npm run test
+            - name: type-check upgrade tooling (ts-node runs it with transpileOnly)
+              run: npm run typecheck:upgrade
             - name: test deploy outpost chain
               run: npm run test:deploy-outpost

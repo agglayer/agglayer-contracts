@@ -1,0 +1,24 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "noEmit": true,
+        // The shared JS-style helpers (src/utils.ts, tools/utils.ts) have untyped parameters
+        "noImplicitAny": false
+    },
+    // Upgrade tooling run with ts-node transpileOnly: type errors are only caught here
+    "include": [
+        "upgrade/upgradeV13/*.ts",
+        "upgrade/upgradeSovereignBridge-v1.2.0/*.ts",
+        "upgrade/bridgeUpgradeUtils.ts",
+        "upgrade/bridgeFork.ts",
+        "upgrade/utils.ts",
+        "tools/bridgeCompatibility/*.ts",
+        "typechain-types/**/*.ts"
+    ],
+    // Hardhat plugin type extensions (hardhat.config.ts is not type-checked here)
+    "files": [
+        "node_modules/@nomicfoundation/hardhat-ethers/internal/type-extensions.d.ts",
+        "node_modules/@openzeppelin/hardhat-upgrades/dist/type-extensions.d.ts",
+        "node_modules/@typechain/hardhat/dist/type-extensions.d.ts"
+    ]
+}

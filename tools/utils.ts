@@ -113,13 +113,13 @@ export async function fetchEventsInBatches(
     }
 
     const totalRanges = Math.ceil((latestBlock + 1) / blockRange);
-    const allResults = [];
+    const allResults: any[] = [];
 
     logger.info(`Fetching ${eventLabel} with concurrency limit of ${concurrencyLimit}...`);
 
     for (let batchStart = 0; batchStart < totalRanges; batchStart += concurrencyLimit) {
         const batchEnd = Math.min(batchStart + concurrencyLimit, totalRanges);
-        const batchPromises = [];
+        const batchPromises: Promise<any>[] = [];
 
         const batchFromBlock = blockRange * batchStart;
         const batchToBlock = Math.min(blockRange * batchEnd - 1, latestBlock);
