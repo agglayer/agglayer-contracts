@@ -23,7 +23,7 @@ contract AggchainECDSAMultisig is AggchainBase {
     bytes2 public constant AGGCHAIN_TYPE = 0x0000;
 
     /// @notice Aggchain version
-    string public constant AGGCHAIN_ECDSA_MULTISIG_VERSION = "v1.0.0";
+    string public constant AGGCHAIN_ECDSA_MULTISIG_VERSION = "v1.1.0";
 
     ////////////////////////////////////////////////////////////
     //                         Errors                         //
@@ -33,6 +33,10 @@ contract AggchainECDSAMultisig is AggchainBase {
 
     /// @notice Thrown when calling a function that is not supported by this implementation.
     error FunctionNotSupported();
+
+    /// @notice Thrown when a pessimistic proof is verified while the chain's own multisig has threshold 0.
+    /// The multisig is the only consensus of this aggchain, so a 0-of-0 set would accept certificates with no signature.
+    error ZeroThresholdNotAllowed();
 
     ////////////////////////////////////////////////////////////
     //                         Events                         //
@@ -216,7 +220,9 @@ contract AggchainECDSAMultisig is AggchainBase {
 
     /**
      * @notice Callback when pessimistic proof is verified
-     * @dev For ECDSA multisig, just validates empty data and emits event
+     * @dev For ECDSA multisig, validates empty data, rejects a 0-of-0 own multisig and emits event
+     * The multisig is the only consensus of this aggchain: with its own signers and threshold 0 the pessimistic
+     * proof would accept certificates carrying no signature, so settlement is refused until a threshold >= 1 is set.
      * @param aggchainData Must be empty for ECDSA implementation
      * @inheritdoc IAggchainBase
      */
@@ -225,6 +231,10 @@ contract AggchainECDSAMultisig is AggchainBase {
     ) external onlyRollupManager {
         if (aggchainData.length != 0) {
             revert InvalidAggchainDataLength();
+        }
+
+        if (!useDefaultSigners && threshold == 0) {
+            revert ZeroThresholdNotAllowed();
         }
 
         // Only aggchainVKeySelector is provided (bytes4 ABI-encoded as 32 bytes), no need to decode anything

@@ -447,6 +447,14 @@ describe('Polygon rollup manager aggregation layer v3 UPGRADED', () => {
         // append first 4 bytes to the proof to select the pessimistic vkey
         const proofWithSelector = `${PESSIMISTIC_SELECTOR}${randomProof.slice(2)}`;
 
+        // Set a 1-of-1 multisig: a 0-of-0 own multisig is refused at settlement
+        const aggchainECDSARollupContract = aggchainECDSAImplementationContract.attach(
+            (await rollupManagerContract.rollupIDToRollupData(aggchainECDSAId))[0],
+        ) as typeof aggchainECDSAImplementationContract;
+        await aggchainECDSARollupContract
+            .connect(aggchainManager)
+            .updateSignersAndThreshold([], [{ addr: trustedSequencer.address, url: 'http://sequencer' }], 1);
+
         // verify pessimist proof with the new ECDSA rollup
         expect(
             await rollupManagerContract.connect(trustedAggregator).verifyPessimisticTrustedAggregator(

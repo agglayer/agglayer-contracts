@@ -28,7 +28,7 @@ export const TARGET_VERSIONS = {
     rollupManager: 'v2.0.0',
     bridge: 'v1.1.1',
     aggchainFEP: 'v3.1.0',
-    aggchainECDSAMultisig: 'v1.0.0',
+    aggchainECDSAMultisig: 'v1.1.0',
 };
 
 export const VerifierType = {

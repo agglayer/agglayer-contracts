@@ -548,6 +548,25 @@ describe('Polygon rollup manager aggregation layer v3: ECDSA Multisig', () => {
         const aggchainECDSAMultisigFactory = await ethers.getContractFactory('AggchainECDSAMultisig');
         const ECDSAMultisigRollupContract = await aggchainECDSAMultisigFactory.attach(rollupECDSAMultisigData[0]);
 
+        // A 0-of-0 own multisig would accept certificates with no signature: settlement is refused
+        await expect(
+            rollupManagerContract.connect(trustedAggregator).verifyPessimisticTrustedAggregator(
+                aggchainECDSAMultisigId, // rollupID
+                1, // l1InfoTreeCount
+                randomNewLocalExitRoot,
+                randomNewPessimisticRoot,
+                proofWithSelector,
+                CUSTOM_DATA_ECDSA,
+            ),
+        ).to.be.revertedWithCustomError(ECDSAMultisigRollupContract, 'ZeroThresholdNotAllowed');
+
+        // Set a 1-of-1 multisig
+        await ECDSAMultisigRollupContract.connect(aggchainManager).updateSignersAndThreshold(
+            [],
+            [{ addr: trustedSequencer.address, url: 'http://sequencer' }],
+            1,
+        );
+
         await expect(
             rollupManagerContract.connect(trustedAggregator).verifyPessimisticTrustedAggregator(
                 aggchainECDSAMultisigId, // rollupID

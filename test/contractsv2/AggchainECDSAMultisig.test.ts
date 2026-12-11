@@ -397,6 +397,52 @@ describe('AggchainECDSAMultisig', () => {
         ).to.emit(aggchainECDSAMultisigContract, 'OnVerifyPessimisticECDSAMultisig');
     });
 
+    it('should reject onVerifyPessimistic while the own multisig is 0-of-0', async () => {
+        await aggchainECDSAMultisigContract
+            .connect(rollupManagerSigner)
+            .initAggchainManager(aggchainManager.address, { gasPrice: 0 });
+
+        await aggchainECDSAMultisigContract.connect(aggchainManager).initialize(
+            admin.address,
+            trustedSequencer.address,
+            gasTokenAddress,
+            urlSequencer,
+            networkName,
+            false, // useDefaultSigners
+            [], // No signers
+            0, // Threshold 0
+            { gasPrice: 0 },
+        );
+
+        // 0-of-0 own multisig: settlement is refused
+        expect(await aggchainECDSAMultisigContract.threshold()).to.be.equal(0);
+        await expect(
+            aggchainECDSAMultisigContract.connect(rollupManagerSigner).onVerifyPessimistic('0x', { gasPrice: 0 }),
+        ).to.be.revertedWithCustomError(aggchainECDSAMultisigContract, 'ZeroThresholdNotAllowed');
+
+        // 1-of-1: settlement is accepted
+        await aggchainECDSAMultisigContract
+            .connect(aggchainManager)
+            .updateSignersAndThreshold([], [{ addr: signer1.address, url: 'http://signer1' }], 1);
+        await expect(
+            aggchainECDSAMultisigContract.connect(rollupManagerSigner).onVerifyPessimistic('0x', { gasPrice: 0 }),
+        ).to.emit(aggchainECDSAMultisigContract, 'OnVerifyPessimisticECDSAMultisig');
+
+        // Removing the last signer back to 0-of-0: settlement is refused again
+        await aggchainECDSAMultisigContract
+            .connect(aggchainManager)
+            .updateSignersAndThreshold([{ addr: signer1.address, index: 0 }], [], 0);
+        await expect(
+            aggchainECDSAMultisigContract.connect(rollupManagerSigner).onVerifyPessimistic('0x', { gasPrice: 0 }),
+        ).to.be.revertedWithCustomError(aggchainECDSAMultisigContract, 'ZeroThresholdNotAllowed');
+
+        // Default signers: the own threshold is not used, so the check does not apply
+        await aggchainECDSAMultisigContract.connect(aggchainManager).enableUseDefaultSignersFlag();
+        await expect(
+            aggchainECDSAMultisigContract.connect(rollupManagerSigner).onVerifyPessimistic('0x', { gasPrice: 0 }),
+        ).to.emit(aggchainECDSAMultisigContract, 'OnVerifyPessimisticECDSAMultisig');
+    });
+
     it('should check signer management functions', async () => {
         const threshold = 2;
 
@@ -606,7 +652,7 @@ describe('AggchainECDSAMultisig', () => {
 
     it('should check constants and version', async () => {
         expect(await aggchainECDSAMultisigContract.AGGCHAIN_TYPE()).to.be.equal('0x0000');
-        expect(await aggchainECDSAMultisigContract.AGGCHAIN_ECDSA_MULTISIG_VERSION()).to.be.equal('v1.0.0');
+        expect(await aggchainECDSAMultisigContract.AGGCHAIN_ECDSA_MULTISIG_VERSION()).to.be.equal('v1.1.0');
     });
 
     it('should check invalid initializer scenarios', async () => {
@@ -1052,7 +1098,7 @@ describe('AggchainECDSAMultisig', () => {
 
         // Test the version() function (covers line 210)
         const version = await aggchainECDSAMultisigContract.version();
-        expect(version).to.equal('v1.0.0');
+        expect(version).to.equal('v1.1.0');
         expect(version).to.equal(await aggchainECDSAMultisigContract.AGGCHAIN_ECDSA_MULTISIG_VERSION());
     });
 });

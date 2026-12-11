@@ -7,7 +7,7 @@ Upgrades the L1 contracts from SC v12 to SC v13 with one timelock batch.
 | `AgglayerManager`       | v1.0.0 | v2.0.0 | `ProxyAdmin.upgrade` (no initializer)                |
 | `AgglayerBridge`        | v1.1.0 | v1.1.1 | `ProxyAdmin.upgrade` (no initializer)                |
 | `AggchainFEP` rollups   | v3.0.0 | v3.1.0 | new rollup type + `updateRollup` (no initializer)    |
-| `AggchainECDSAMultisig` | v1.0.0 | v1.0.0 | new rollup type for new chains, rollups not upgraded |
+| `AggchainECDSAMultisig` | v1.0.0 | v1.1.0 | new rollup type for new chains, rollups not upgraded |
 
 `AgglayerGER` and `AgglayerGateway` only have comment changes in SC v13, so they are not upgraded.
 
@@ -16,7 +16,7 @@ Upgrades the L1 contracts from SC v12 to SC v13 with one timelock batch.
 - **AgglayerManager v2.0.0**: StateTransition rollups can no longer sequence nor verify batches (only roll back and `initMigration` to ALGateway), the Pessimistic verifier path is removed and the initializer is removed (the proxy stays at initialized version 5).
 - **AgglayerBridge v1.1.1**: `nonReentrant` on `bridgeMessageWETH`. Same ABI and storage layout as v1.1.0.
 - **AggchainFEP v3.1.0**: the legacy admin functions (`setTrustedSequencer`, `setTrustedSequencerURL`, `transferAdminRole`) are now restricted to the `aggchainManager`. `upgradeFromPreviousFEP` and `initializeFromLegacyConsensus` are removed, so only v3.0.0 proxies (initialized version 3) or not initialized proxies can be upgraded.
-- **AggchainECDSAMultisig**: emits `AddAggchainVKey` for the initial owned key on initialization. No functional change for running chains, so only a new rollup type is added.
+- **AggchainECDSAMultisig v1.1.0**: emits `AddAggchainVKey` for the initial owned key on initialization, and `onVerifyPessimistic` reverts with `ZeroThresholdNotAllowed` while the chain uses its own signers with threshold 0 (a 0-of-0 multisig would accept certificates with no signature). Running chains are not upgraded, so only a new rollup type is added.
 
 ## Batch
 
