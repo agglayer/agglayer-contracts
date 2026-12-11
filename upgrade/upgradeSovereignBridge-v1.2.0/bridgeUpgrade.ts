@@ -4,8 +4,11 @@ import { assertCompatibleStorage } from '../../tools/bridgeCompatibility/storage
 import { assertExpectedBridgeL2Abi } from '../../tools/bridgeCompatibility/bridgeL2Changes';
 import l1Baseline from '../previousVersions/bridge/snapshots/AgglayerBridge.v1.1.0.json';
 import baseline from '../previousVersions/bridge/snapshots/AgglayerBridgeL2.v1.2.0.json';
+import baselineV1220 from '../previousVersions/bridge/snapshots/AgglayerBridgeL2.v1.2.0-v12.2.0.json';
+import baselineFromEtrog from '../previousVersions/bridge/snapshots/AgglayerBridgeL2FromEtrog.v1.2.0.json';
 import {
     ImmutableReferences,
+    PreviousImplementation,
     checkBridgeConstructorDeployments,
     matchesRuntimeBytecode,
     readAddressImmutable,
@@ -18,6 +21,19 @@ export { matchesRuntimeBytecode } from '../bridgeUpgradeUtils';
 export const TARGET_BRIDGE_VERSION = 'v1.3.0';
 export const BRIDGE_CONTRACT = 'contracts/sovereignChains/AgglayerBridgeL2.sol:AgglayerBridgeL2';
 export const MODULE_CONTRACT = 'contracts/sovereignChains/AgglayerBridgeL2Module.sol:AgglayerBridgeL2Module';
+
+/**
+ * Archived builds that answer version() == "v1.2.0" and can be upgraded to v1.3.0. Each one is a byte-exact
+ * reproduction of a live implementation (immutables excluded); all share the same storage layout.
+ * - AgglayerBridgeL2 v12.2.3 (optimizer runs 9): the reference baseline, e.g. katana (mainnet 20)
+ * - AgglayerBridgeL2 v12.2.0 (optimizer runs 10): tajirchain-mainnet (28), tajir-testnet (cardona 62)
+ * - AgglayerBridgeL2FromEtrog v12.2.3 (optimizer runs 9): chains upgraded from Etrog, e.g. billions-testnet (cardona 32)
+ */
+export const ACCEPTED_BASELINES: (PreviousImplementation & { storageLayout: any })[] = [
+    { ...baseline, name: 'AgglayerBridgeL2 v1.2.0 (v12.2.3)' },
+    { ...baselineV1220, name: 'AgglayerBridgeL2 v1.2.0 (v12.2.0)' },
+    { ...baselineFromEtrog, name: 'AgglayerBridgeL2FromEtrog v1.2.0 (v12.2.3)' },
+];
 
 export interface BridgeUpgradeParameters {
     bridgeL2Address: string;
@@ -41,7 +57,8 @@ export async function checkBridgeArtifacts() {
     assert(settings.optimizer?.enabled && settings.optimizer.runs === 9, 'Unexpected bridge optimizer settings');
     assert(!settings.viaIR, 'Unexpected via-IR bridge artifact');
     assertExpectedBridgeL2Abi(bridge.abi, baseline.abi);
-    assertCompatibleStorage(baseline.storageLayout, bridge.storageLayout);
+    // Every accepted v1.2.0 build must upgrade to the same v1.3.0 layout
+    ACCEPTED_BASELINES.forEach((accepted) => assertCompatibleStorage(accepted.storageLayout, bridge.storageLayout));
 
     // L1 stays deployed unchanged; its layout is checked as the inherited prefix of L2 storage.
     const parentBuild = await artifacts.getBuildInfo(`${l1Baseline.sourceName}:${l1Baseline.contractName}`);
@@ -75,7 +92,7 @@ export async function checkBridgeArtifacts() {
 export async function preflightBridgeUpgrade(parameters: BridgeUpgradeParameters) {
     const preflight = await preflightProxyUpgrade(
         { ...parameters, bridgeAddress: parameters.bridgeL2Address },
-        baseline,
+        ACCEPTED_BASELINES,
         TARGET_BRIDGE_VERSION,
     );
     const { sizes } = await checkBridgeArtifacts();

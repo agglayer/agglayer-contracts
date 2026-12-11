@@ -66,7 +66,7 @@ describeProduction('Sovereign bridge upgrade tooling', () => {
         const code = ethers.getBytes(await ethers.provider.getCode(implementation.target));
         code[code.length - 3] ^= 1;
         await ethers.provider.send('hardhat_setCode', [implementation.target, ethers.hexlify(code)]);
-        await expect(preflightBridgeUpgrade(parameters)).to.be.rejectedWith('does not match the archived');
+        await expect(preflightBridgeUpgrade(parameters)).to.be.rejectedWith('does not match any archived');
     });
 
     it('rejects an implementation whose wrapped token or BridgeLib immutable was replaced', async () => {

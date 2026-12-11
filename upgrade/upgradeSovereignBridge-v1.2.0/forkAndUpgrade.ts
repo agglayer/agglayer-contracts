@@ -3,7 +3,12 @@ import path from 'path';
 import baseline from '../previousVersions/bridge/snapshots/AgglayerBridgeL2.v1.2.0.json';
 import { BridgeForkParameters, forkAndUpgradeBridge } from '../bridgeFork';
 import { logger } from '../../src/logger';
-import { checkBridgeArtifacts, checkDeployedBridgeImplementation, TARGET_BRIDGE_VERSION } from './bridgeUpgrade';
+import {
+    ACCEPTED_BASELINES,
+    checkBridgeArtifacts,
+    checkDeployedBridgeImplementation,
+    TARGET_BRIDGE_VERSION,
+} from './bridgeUpgrade';
 
 export function forkAndUpgrade(parameters: Omit<BridgeForkParameters, 'bridgeAddress'> & { bridgeL2Address: string }) {
     return forkAndUpgradeBridge(
@@ -12,6 +17,7 @@ export function forkAndUpgrade(parameters: Omit<BridgeForkParameters, 'bridgeAdd
             contractName: 'AgglayerBridgeL2',
             targetVersion: TARGET_BRIDGE_VERSION,
             baseline,
+            acceptedBaselines: ACCEPTED_BASELINES,
             checkArtifacts: checkBridgeArtifacts,
             checkImplementation: checkDeployedBridgeImplementation,
         },

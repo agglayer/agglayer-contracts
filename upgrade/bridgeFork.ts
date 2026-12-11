@@ -4,7 +4,7 @@ import { reset, setBalance, time } from '@nomicfoundation/hardhat-network-helper
 import { CompilerStorageLayout } from '../tools/bridgeCompatibility/storageLayout';
 import {
     buildProxyUpgradeOperation,
-    ImmutableReferences,
+    PreviousImplementation,
     preflightProxyUpgrade,
     ProxyUpgradeParameters,
 } from './bridgeUpgradeUtils';
@@ -21,12 +21,9 @@ export interface BridgeForkParameters extends ProxyUpgradeParameters {
 export interface BridgeForkTarget {
     contractName: string;
     targetVersion: string;
-    baseline: {
-        version: string;
-        deployedBytecode: string;
-        immutableReferences: ImmutableReferences;
-        storageLayout: CompilerStorageLayout;
-    };
+    // Accepted archived builds of the source version; the first one gives the storage layout to compare
+    baseline: PreviousImplementation & { storageLayout: CompilerStorageLayout };
+    acceptedBaselines?: PreviousImplementation[];
     checkArtifacts: () => Promise<unknown>;
     checkImplementation: (address: string) => Promise<Record<string, string>>;
 }
@@ -68,7 +65,7 @@ export async function forkAndUpgradeBridge(parameters: BridgeForkParameters, tar
     const localChainId = (await ethers.provider.getNetwork()).chainId.toString();
     const preflight = await preflightProxyUpgrade(
         { ...parameters, expectedChainId: localChainId },
-        target.baseline,
+        target.acceptedBaselines ?? target.baseline,
         target.targetVersion,
     );
     const timelock = new ethers.Contract(
@@ -133,7 +130,7 @@ export async function forkAndUpgradeBridge(parameters: BridgeForkParameters, tar
     assert.deepStrictEqual(
         await preflightProxyUpgrade(
             { ...parameters, expectedChainId: localChainId },
-            target.baseline,
+            target.acceptedBaselines ?? target.baseline,
             target.targetVersion,
         ),
         preflight,
@@ -171,6 +168,7 @@ export async function forkAndUpgradeBridge(parameters: BridgeForkParameters, tar
         sourceVersion: preflight.sourceVersion,
         targetVersion: target.targetVersion,
         previousImplementationAddress: preflight.previousImplementationAddress,
+        previousBuild: preflight.previousBuild,
         bridgeImplementationAddress: implementationAddress,
         ...deployed,
         timelockAddress: preflight.timelockContractAddress,
