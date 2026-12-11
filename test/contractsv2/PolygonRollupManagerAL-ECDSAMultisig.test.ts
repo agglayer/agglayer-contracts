@@ -136,12 +136,9 @@ describe('Polygon rollup manager aggregation layer v3: ECDSA Multisig', () => {
                 '', // trusted sequencer url
                 '', // network name
                 false, // useDefaultSigners
-                [], // No signers to add initially
-                0, // Threshold of 0 initially
+                [{ addr: trustedSequencer.address, url: 'http://sequencer' }], // 1-of-1 multisig (0-of-0 is refused)
+                1, // threshold
             );
-
-        // Initialize empty signers to avoid AggchainSignersHashNotInitialized error
-        await aggchainECDSAMultisigContract.connect(aggchainManager).updateSignersAndThreshold([], [], 0);
 
         return [Number(rollupsCount) + 1, precomputedAggchainECDSAMultisigAddress];
     }
@@ -490,20 +487,18 @@ describe('Polygon rollup manager aggregation layer v3: ECDSA Multisig', () => {
         // because ECDSA Multisig uses only signersHash for consensus, not specific vKeys or params
         const actualAggchainVKey = ethers.ZeroHash; // Correctly zero for ECDSA Multisig
         const aggchainParams = ethers.ZeroHash; // Correctly zero for ECDSA Multisig
-        const emptySignersHash = computeSignersHash(0, []);
+        const signersHash = computeSignersHash(1, [trustedSequencer.address]);
 
         const precomputedAggchainHash = computeAggchainHash(
             CONSENSUS_TYPE.GENERIC,
             actualAggchainVKey,
             aggchainParams,
-            emptySignersHash,
+            signersHash,
         );
         const aggchainECDSAMultisigFactory = await ethers.getContractFactory('AggchainECDSAMultisig');
         const aggchainECDSAMultisigContract = aggchainECDSAMultisigFactory.attach(
             aggchainECDSAMultisigAddress as string,
         );
-
-        await aggchainECDSAMultisigContract.connect(aggchainManager).updateSignersAndThreshold([], [], 0);
 
         expect(await aggchainECDSAMultisigContract.getAggchainHash(CUSTOM_DATA_ECDSA)).to.be.equal(
             precomputedAggchainHash,
@@ -547,25 +542,6 @@ describe('Polygon rollup manager aggregation layer v3: ECDSA Multisig', () => {
         const rollupECDSAMultisigData = await rollupManagerContract.rollupIDToRollupData(aggchainECDSAMultisigId);
         const aggchainECDSAMultisigFactory = await ethers.getContractFactory('AggchainECDSAMultisig');
         const ECDSAMultisigRollupContract = await aggchainECDSAMultisigFactory.attach(rollupECDSAMultisigData[0]);
-
-        // A 0-of-0 own multisig would accept certificates with no signature: settlement is refused
-        await expect(
-            rollupManagerContract.connect(trustedAggregator).verifyPessimisticTrustedAggregator(
-                aggchainECDSAMultisigId, // rollupID
-                1, // l1InfoTreeCount
-                randomNewLocalExitRoot,
-                randomNewPessimisticRoot,
-                proofWithSelector,
-                CUSTOM_DATA_ECDSA,
-            ),
-        ).to.be.revertedWithCustomError(ECDSAMultisigRollupContract, 'ZeroThresholdNotAllowed');
-
-        // Set a 1-of-1 multisig
-        await ECDSAMultisigRollupContract.connect(aggchainManager).updateSignersAndThreshold(
-            [],
-            [{ addr: trustedSequencer.address, url: 'http://sequencer' }],
-            1,
-        );
 
         await expect(
             rollupManagerContract.connect(trustedAggregator).verifyPessimisticTrustedAggregator(
