@@ -356,7 +356,7 @@ abstract contract AggchainBase is
         RemoveSignerInfo[] memory _signersToRemove,
         SignerInfo[] memory _signersToAdd,
         uint256 _newThreshold
-    ) internal {
+    ) internal virtual {
         // Validate descending order of indices for removal to avoid index shifting issues
         // When removing multiple signers, we must process them from highest index to lowest
         if (_signersToRemove.length > 1) {

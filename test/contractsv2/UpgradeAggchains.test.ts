@@ -278,7 +278,7 @@ describe('UpgradeAggchains', () => {
         expect(await upgradedECDSA.threshold()).to.equal(2);
 
         // Verify version
-        expect(await upgradedECDSA.version()).to.equal('v1.0.0');
+        expect(await upgradedECDSA.version()).to.equal('v1.1.0');
     });
 
     it('should not allow initializing a previous AggchainFEP upgraded to current AggchainFEP', async () => {

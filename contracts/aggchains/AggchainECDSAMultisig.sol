@@ -23,7 +23,7 @@ contract AggchainECDSAMultisig is AggchainBase {
     bytes2 public constant AGGCHAIN_TYPE = 0x0000;
 
     /// @notice Aggchain version
-    string public constant AGGCHAIN_ECDSA_MULTISIG_VERSION = "v1.0.0";
+    string public constant AGGCHAIN_ECDSA_MULTISIG_VERSION = "v1.1.0";
 
     ////////////////////////////////////////////////////////////
     //                         Errors                         //
@@ -235,6 +235,29 @@ contract AggchainECDSAMultisig is AggchainBase {
     ////////////////////////////////////////////////////////////
     //                      Overrides                         //
     ////////////////////////////////////////////////////////////
+
+    /**
+     * @notice Updates signers and threshold, refusing a 0-of-0 multisig
+     * @dev The multisig is the only consensus of this aggchain: with an empty signer set and threshold 0 the
+     * pessimistic proof would accept certificates carrying no signature. Applies to `initialize` and
+     * `updateSignersAndThreshold`.
+     * @inheritdoc AggchainBase
+     */
+    function _updateSignersAndThreshold(
+        RemoveSignerInfo[] memory _signersToRemove,
+        SignerInfo[] memory _signersToAdd,
+        uint256 _newThreshold
+    ) internal override {
+        if (_newThreshold == 0) {
+            revert InvalidThreshold();
+        }
+
+        super._updateSignersAndThreshold(
+            _signersToRemove,
+            _signersToAdd,
+            _newThreshold
+        );
+    }
 
     /**
      * @notice This function is not supported in ECDSA multisig implementation

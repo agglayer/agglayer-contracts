@@ -83,8 +83,12 @@ describe('AggchainECDSAMultisig', () => {
                 urlSequencer,
                 networkName,
                 false, // useDefaultSigners
-                [], // No signers to add initially
-                0, // Threshold of 0 initially
+                [
+                    { addr: signer1.address, url: 'http://signer1' },
+                    { addr: signer2.address, url: 'http://signer2' },
+                    { addr: signer3.address, url: 'http://signer3' },
+                ],
+                threshold,
                 { gasPrice: 0 },
             ),
         ).to.not.emit(aggchainECDSAMultisigContract, 'AddAggchainVKey');
@@ -104,22 +108,8 @@ describe('AggchainECDSAMultisig', () => {
             ),
         ).to.be.revertedWith('Initializable: contract is already initialized');
 
-        // Note: Signers and threshold are no longer set during initialization
-        // They must be configured via updateSignersAndThreshold after initialization
-
-        // After base init, signer set/threshold must be configured via batch update
-        // We already initialized aggchainECDSAMultisigContract above
         expect(await aggchainECDSAMultisigContract.aggchainManager()).to.be.equal(aggchainManager.address);
-
-        await aggchainECDSAMultisigContract.connect(aggchainManager).updateSignersAndThreshold(
-            [],
-            [
-                { addr: signer1.address, url: 'http://signer1' },
-                { addr: signer2.address, url: 'http://signer2' },
-                { addr: signer3.address, url: 'http://signer3' },
-            ],
-            threshold,
-        );
+        expect(await aggchainECDSAMultisigContract.threshold()).to.be.equal(threshold);
 
         expect(await aggchainECDSAMultisigContract.getAggchainSignersCount()).to.be.equal(initialSigners.length);
         const signersAfter = await aggchainECDSAMultisigContract.getAggchainSigners();
@@ -222,11 +212,27 @@ describe('AggchainECDSAMultisig', () => {
         expect(await aggchainECDSAMultisigContract.networkName()).to.be.equal(networkName);
     });
 
-    it('should check getAggchainHash with empty signers', async () => {
+    it('should refuse a 0-of-0 multisig', async () => {
         await aggchainECDSAMultisigContract
             .connect(rollupManagerSigner)
             .initAggchainManager(aggchainManager.address, { gasPrice: 0 });
 
+        // initialize with no signers and threshold 0: refused, the multisig is the only consensus
+        await expect(
+            aggchainECDSAMultisigContract.connect(aggchainManager).initialize(
+                admin.address,
+                trustedSequencer.address,
+                gasTokenAddress,
+                urlSequencer,
+                networkName,
+                false, // useDefaultSigners
+                [], // No signers
+                0, // Threshold 0
+                { gasPrice: 0 },
+            ),
+        ).to.be.revertedWithCustomError(aggchainECDSAMultisigContract, 'InvalidThreshold');
+
+        // initialize with a 1-of-1 multisig
         await aggchainECDSAMultisigContract.connect(aggchainManager).initialize(
             admin.address,
             trustedSequencer.address,
@@ -234,18 +240,30 @@ describe('AggchainECDSAMultisig', () => {
             urlSequencer,
             networkName,
             false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
+            [{ addr: signer1.address, url: 'http://signer1' }],
+            1,
             { gasPrice: 0 },
         );
 
-        // For ECDSA Multisig, aggchainData should be empty
-        const aggchainData = '0x'; // Empty data
-        const aggchainHash = await aggchainECDSAMultisigContract.getAggchainHash(aggchainData);
+        // removing the last signer with threshold 0: refused
+        await expect(
+            aggchainECDSAMultisigContract
+                .connect(aggchainManager)
+                .updateSignersAndThreshold([{ addr: signer1.address, index: 0 }], [], 0),
+        ).to.be.revertedWithCustomError(aggchainECDSAMultisigContract, 'InvalidThreshold');
 
-        // Just verify that the hash is calculated (we don't need to verify the exact value)
-        // The contract will use its internal signersHash and the getVKeyAndAggchainParams result
-        expect(aggchainHash).to.not.be.equal(ethers.ZeroHash);
+        // also refused while the default signers are in use: the own set must stay valid if they are disabled
+        await aggchainECDSAMultisigContract.connect(aggchainManager).enableUseDefaultSignersFlag();
+        await expect(
+            aggchainECDSAMultisigContract
+                .connect(aggchainManager)
+                .updateSignersAndThreshold([{ addr: signer1.address, index: 0 }], [], 0),
+        ).to.be.revertedWithCustomError(aggchainECDSAMultisigContract, 'InvalidThreshold');
+        await aggchainECDSAMultisigContract.connect(aggchainManager).disableUseDefaultSignersFlag();
+
+        expect(await aggchainECDSAMultisigContract.threshold()).to.be.equal(1);
+        expect(await aggchainECDSAMultisigContract.getAggchainSigners()).to.deep.equal([signer1.address]);
+        expect(await aggchainECDSAMultisigContract.getAggchainHash('0x')).to.not.be.equal(ethers.ZeroHash);
     });
 
     it('should check getAggchainHash', async () => {
@@ -262,18 +280,13 @@ describe('AggchainECDSAMultisig', () => {
             urlSequencer,
             networkName,
             false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
-            { gasPrice: 0 },
-        );
-        await aggchainECDSAMultisigContract.connect(aggchainManager).updateSignersAndThreshold(
-            [],
             [
                 { addr: signer1.address, url: 'http://signer1' },
                 { addr: signer2.address, url: 'http://signer2' },
                 { addr: signer3.address, url: 'http://signer3' },
             ],
             threshold,
+            { gasPrice: 0 },
         );
 
         // Test invalid aggchain data length
@@ -362,17 +375,12 @@ describe('AggchainECDSAMultisig', () => {
             urlSequencer,
             networkName,
             false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
-            { gasPrice: 0 },
-        );
-        await aggchainECDSAMultisigContract.connect(aggchainManager).updateSignersAndThreshold(
-            [],
             [
                 { addr: signer1.address, url: 'http://signer1' },
                 { addr: signer2.address, url: 'http://signer2' },
             ],
             threshold,
+            { gasPrice: 0 },
         );
 
         const aggchainData = '0x'; // Empty data for ECDSA Multisig
@@ -411,19 +419,12 @@ describe('AggchainECDSAMultisig', () => {
             urlSequencer,
             networkName,
             false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
-            { gasPrice: 0 },
-        );
-
-        // Initialize signers
-        await aggchainECDSAMultisigContract.connect(aggchainManager).updateSignersAndThreshold(
-            [],
             [
                 { addr: signer1.address, url: 'http://signer1' },
                 { addr: signer2.address, url: 'http://signer2' },
             ],
             threshold,
+            { gasPrice: 0 },
         );
 
         // Test updateSignersAndThreshold - not aggchain manager
@@ -560,18 +561,13 @@ describe('AggchainECDSAMultisig', () => {
             urlSequencer,
             networkName,
             false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
-            { gasPrice: 0 },
-        );
-        await aggchainECDSAMultisigContract.connect(aggchainManager).updateSignersAndThreshold(
-            [],
             [
                 { addr: signer1.address, url: 'http://signer1' },
                 { addr: signer2.address, url: 'http://signer2' },
                 { addr: signer3.address, url: 'http://signer3' },
             ],
             threshold,
+            { gasPrice: 0 },
         );
 
         // Test updateThreshold - not aggchain manager
@@ -606,7 +602,7 @@ describe('AggchainECDSAMultisig', () => {
 
     it('should check constants and version', async () => {
         expect(await aggchainECDSAMultisigContract.AGGCHAIN_TYPE()).to.be.equal('0x0000');
-        expect(await aggchainECDSAMultisigContract.AGGCHAIN_ECDSA_MULTISIG_VERSION()).to.be.equal('v1.0.0');
+        expect(await aggchainECDSAMultisigContract.AGGCHAIN_ECDSA_MULTISIG_VERSION()).to.be.equal('v1.1.0');
     });
 
     it('should check invalid initializer scenarios', async () => {
@@ -666,15 +662,17 @@ describe('AggchainECDSAMultisig', () => {
             urlSequencer,
             networkName,
             false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
+            [{ addr: signer1.address, url: 'http://signer1' }],
+            threshold,
             { gasPrice: 0 },
         );
 
-        // Initialize with single signer
-        await aggchainECDSAMultisigContract
-            .connect(aggchainManager)
-            .updateSignersAndThreshold([], [{ addr: signer1.address, url: 'http://signer1' }], threshold);
+        // Try to remove the only signer with threshold 0 (0-of-0 is refused)
+        await expect(
+            aggchainECDSAMultisigContract
+                .connect(aggchainManager)
+                .updateSignersAndThreshold([{ addr: signer1.address, index: 0 }], [], 0),
+        ).to.be.revertedWithCustomError(aggchainECDSAMultisigContract, 'InvalidThreshold');
 
         // Try to remove the only signer when threshold would still be 1 (should fail)
         await expect(
@@ -712,8 +710,8 @@ describe('AggchainECDSAMultisig', () => {
             urlSequencer,
             networkName,
             false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
+            [{ addr: signer1.address, url: 'http://signer1' }],
+            1,
             { gasPrice: 0 },
         );
 
@@ -748,8 +746,8 @@ describe('AggchainECDSAMultisig', () => {
             urlSequencer,
             networkName,
             false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
+            [{ addr: signer1.address, url: 'http://signer1' }],
+            1,
             { gasPrice: 0 },
         );
 
@@ -785,19 +783,12 @@ describe('AggchainECDSAMultisig', () => {
             urlSequencer,
             networkName,
             false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
-            { gasPrice: 0 },
-        );
-
-        // Initialize signers first
-        await aggchainECDSAMultisigContract.connect(aggchainManager).updateSignersAndThreshold(
-            [],
             [
                 { addr: signer1.address, url: 'http://signer1' },
                 { addr: signer2.address, url: 'http://signer2' },
             ],
             2,
+            { gasPrice: 0 },
         );
 
         // Try to set threshold to maximum uint32 (should fail because threshold > signers.length)
@@ -818,8 +809,8 @@ describe('AggchainECDSAMultisig', () => {
             urlSequencer,
             networkName,
             false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
+            [{ addr: signer1.address, url: 'http://signer1' }],
+            1,
             { gasPrice: 0 },
         );
 
@@ -845,7 +836,7 @@ describe('AggchainECDSAMultisig', () => {
         expect(version).to.be.equal('0x1234');
     });
 
-    it('should test signerToURLs and empty signers edge case', async () => {
+    it('should test signerToURLs', async () => {
         await aggchainECDSAMultisigContract
             .connect(rollupManagerSigner)
             .initAggchainManager(aggchainManager.address, { gasPrice: 0 });
@@ -857,32 +848,17 @@ describe('AggchainECDSAMultisig', () => {
             urlSequencer,
             networkName,
             false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
-            { gasPrice: 0 },
-        );
-
-        // Initialize with empty signers (should set aggchainMultisigHash)
-        await aggchainECDSAMultisigContract.connect(aggchainManager).updateSignersAndThreshold([], [], 0);
-
-        // Verify empty signers hash is set
-        const emptySignersHash = await aggchainECDSAMultisigContract.aggchainMultisigHash();
-        expect(emptySignersHash).to.not.equal(ethers.ZeroHash);
-
-        // Now we can call getAggchainHash
-        const aggchainData = '0x'; // Empty data for ECDSA Multisig
-        const aggchainHash = await aggchainECDSAMultisigContract.getAggchainHash(aggchainData);
-        expect(aggchainHash).to.not.equal(ethers.ZeroHash);
-
-        // Add signers and check URLs
-        await aggchainECDSAMultisigContract.connect(aggchainManager).updateSignersAndThreshold(
-            [],
             [
                 { addr: signer1.address, url: 'http://signer1-url' },
                 { addr: signer2.address, url: 'http://signer2-url' },
             ],
             1,
+            { gasPrice: 0 },
         );
+
+        // The signers hash is set at initialization, so getAggchainHash works
+        expect(await aggchainECDSAMultisigContract.aggchainMultisigHash()).to.not.equal(ethers.ZeroHash);
+        expect(await aggchainECDSAMultisigContract.getAggchainHash('0x')).to.not.equal(ethers.ZeroHash);
 
         expect(await aggchainECDSAMultisigContract.signerToURLs(signer1.address)).to.be.equal('http://signer1-url');
         expect(await aggchainECDSAMultisigContract.signerToURLs(signer2.address)).to.be.equal('http://signer2-url');
@@ -901,8 +877,8 @@ describe('AggchainECDSAMultisig', () => {
             urlSequencer,
             networkName,
             false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
+            [{ addr: signer1.address, url: 'http://signer1' }],
+            1,
             { gasPrice: 0 },
         );
 
@@ -955,8 +931,8 @@ describe('AggchainECDSAMultisig', () => {
             urlSequencer,
             networkName,
             false, // useDefaultSigners
-            [], // No signers to add initially
-            0, // Threshold of 0 initially
+            [{ addr: signer1.address, url: 'http://signer1' }],
+            1,
             { gasPrice: 0 },
         );
 
@@ -1000,8 +976,8 @@ describe('AggchainECDSAMultisig', () => {
                 urlSequencer,
                 networkName,
                 false,
-                [],
-                0,
+                [{ addr: signer1.address, url: 'http://signer1' }],
+                1,
                 { gasPrice: 0 },
             );
 
@@ -1052,7 +1028,7 @@ describe('AggchainECDSAMultisig', () => {
 
         // Test the version() function (covers line 210)
         const version = await aggchainECDSAMultisigContract.version();
-        expect(version).to.equal('v1.0.0');
+        expect(version).to.equal('v1.1.0');
         expect(version).to.equal(await aggchainECDSAMultisigContract.AGGCHAIN_ECDSA_MULTISIG_VERSION());
     });
 });
