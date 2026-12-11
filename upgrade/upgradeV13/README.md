@@ -14,7 +14,17 @@ Upgrades the L1 contracts from SC v12 to SC v13 with one timelock batch.
 ## What changes
 
 - **AgglayerManager v2.0.0**: StateTransition rollups can no longer sequence nor verify batches (only roll back and `initMigration` to ALGateway), the Pessimistic verifier path is removed and the initializer is removed (the proxy stays at initialized version 5).
-- **AgglayerBridge v1.1.1**: `nonReentrant` on `bridgeMessageWETH`. Same ABI and storage layout as v1.1.0.
+- **AgglayerBridge v1.1.1**: `nonReentrant` on `bridgeMessageWETH`. Same storage layout as the v1.1.0 deployed on L1.
+  - Two builds answer `version() == "v1.1.0"`: the one deployed on every L1 (mainnet, bali, cardona, spec) is the agglayer-contracts v12.1.x release; the v12.2.x build was never deployed on L1.
+  - Against the deployed L1 build, v1.1.1 **removes** these external functions (nothing else changes in the ABI):
+    - `BRIDGE_VERSION()`: use `version()`
+    - `proxiedTokensManager()`: still in storage, not exposed (`pendingProxiedTokensManager()` is)
+    - `wrappedTokenBytecodeStorer()`: the `BytecodeStorer` immutable is gone
+    - `getLeafValue(uint8,uint32,address,uint32,address,uint256,bytes32)`
+    - `verifyMerkleProof(bytes32,bytes32[32],uint32,bytes32)`
+    - `calculateRoot(bytes32,bytes32[32],uint32)`
+    - `initialize()` (the parameterless one; the bridge is already initialized)
+  - Any integration calling them on the L1 bridge reverts after the upgrade.
 - **AggchainFEP v3.1.0**: the legacy admin functions (`setTrustedSequencer`, `setTrustedSequencerURL`, `transferAdminRole`) are now restricted to the `aggchainManager`. `upgradeFromPreviousFEP` and `initializeFromLegacyConsensus` are removed, so only v3.0.0 proxies (initialized version 3) or not initialized proxies can be upgraded.
 - **AggchainECDSAMultisig v1.1.0**: emits `AddAggchainVKey` for the initial owned key on initialization, and refuses a 0-of-0 multisig: `initialize` and `updateSignersAndThreshold` revert with `InvalidThreshold` when the threshold is 0 (the multisig is the only consensus, so a 0-of-0 set would accept certificates with no signature). Running chains are not upgraded, so only a new rollup type is added.
 
@@ -29,9 +39,10 @@ Upgrades the L1 contracts from SC v12 to SC v13 with one timelock batch.
 ## Checks done by the script
 
 - Current versions: AgglayerManager v1.0.0, AgglayerBridge v1.1.0, every AggchainFEP rollup v3.0.0 with initialized version 3 or 0.
+- The L1 bridge implementation is the archived v1.1.0 L1 build (`upgrade/previousVersions/bridge/snapshots/AgglayerBridge.v1.1.0.l1.json`, compiled from agglayer-contracts v12.1.6): executable bytes must match exactly, immutables excluded. A different metadata hash only logs a warning (spec runs the same code built from other source text).
 - Both proxies share the ProxyAdmin, owned by the timelock, and the timelock holds `ADD_ROLLUP_TYPE_ROLE` and `UPDATE_ROLLUP_ROLE`.
 - Timelock delay not below the timelock min delay.
-- Storage layouts: AgglayerManager against `AgglayerManagerV12` (`contracts/previousVersions/v12`) with the OpenZeppelin upgrades validation; AgglayerBridge ABI and layout against the frozen v1.1.0 snapshot (`upgrade/previousVersions/bridge/snapshots/AgglayerBridge.v1.1.0.json`).
+- Storage layouts: AgglayerManager against `AgglayerManagerV12` (`contracts/previousVersions/v12`) with the OpenZeppelin upgrades validation; the current AgglayerBridge artifact against the archived v1.1.0 L1 build: compatible storage layout, and an ABI that only removes the functions listed above (`L1_BRIDGE_REMOVED_FUNCTIONS`).
 - Fails if there are Pessimistic rollups (they can no longer be verified), unless `allowPessimisticRollups` is set. Warns about StateTransition rollups.
 - Versions of the deployed implementations.
 
