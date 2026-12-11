@@ -218,7 +218,7 @@ async function decodeScheduleBatchData(scheduleData: any, contractFactories: any
         if (currentParam.name === 'data') {
             // Try to decode single data with multiple factories
             const data = timelockTx?.args[i];
-            let decodedData = null;
+            let decodedData: any = null;
 
             // eslint-disable-next-line no-restricted-syntax
             for (const factory of contractFactories) {
@@ -252,7 +252,7 @@ async function decodeScheduleBatchData(scheduleData: any, contractFactories: any
             const payloads = timelockTx?.args[i];
             for (let j = 0; j < payloads.length; j++) {
                 const data = payloads[j];
-                let decodedProxyAdmin = null;
+                let decodedProxyAdmin: any = null;
 
                 // Try to decode with each contract factory
                 // eslint-disable-next-line no-restricted-syntax

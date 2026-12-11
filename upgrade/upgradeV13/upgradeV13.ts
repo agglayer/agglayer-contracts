@@ -9,13 +9,7 @@ import { checkParams, getProviderAdjustingMultiplierGas, getDeployerFromParamete
 import { assertCompatibleStorage } from '../../tools/bridgeCompatibility/storageLayout';
 import l1BridgeBaseline from '../previousVersions/bridge/snapshots/AgglayerBridge.v1.1.0.l1.json';
 import { matchesRuntimeBytecode, RuntimeTemplate } from '../bridgeUpgradeUtils';
-import {
-    genTimelockOperation,
-    genTimelockBatchOperation,
-    decodeScheduleBatchData,
-    verifyContractEtherscan,
-    trackVerification,
-} from '../utils';
+import { genTimelockOperation, genTimelockBatchOperation, decodeScheduleBatchData, trackVerification } from '../utils';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
@@ -153,6 +147,44 @@ export async function checkL1BridgeImplementation(bridgeAddress: string) {
 }
 
 /**
+ * Implementations deployed by upgradeV13 to verify on Etherscan, with their constructor arguments
+ * @param deployed addresses written to the output (deployedContracts)
+ * @param managerConstructorArgs AgglayerManager constructor arguments
+ * @param aggchainArgs AggchainFEP / AggchainECDSAMultisig constructor arguments
+ */
+export function implementationsToVerify(
+    deployed: Record<string, string>,
+    managerConstructorArgs: string[],
+    aggchainArgs: string[],
+): [string, string, unknown[]][] {
+    return [
+        ['AgglayerManager', deployed.rollupManagerImplementation, managerConstructorArgs],
+        ['AgglayerBridge', deployed.bridgeImplementation, []],
+        ['AggchainFEP', deployed.aggchainFEPImplementation, aggchainArgs],
+        ['AggchainECDSAMultisig', deployed.aggchainECDSAMultisigImplementation, aggchainArgs],
+        ['TokenWrappedBridgeUpgradeable', deployed.wrappedTokenBridgeImplementation, []],
+        ['BridgeLib', deployed.bridgeLib, []],
+    ];
+}
+
+/**
+ * Verify the implementations on Etherscan, one after the other
+ * @param implementations [name, address, constructor arguments]
+ * @param waitTimeSeconds wait before each verification
+ * @returns per contract: "OK", or the failure details
+ */
+export async function verifyImplementations(
+    implementations: [string, string, unknown[]][],
+    waitTimeSeconds = 20,
+): Promise<Record<string, unknown>> {
+    const verification: Record<string, unknown> = {};
+    for (const [name, address, constructorArgs] of implementations) {
+        verification[name] = await trackVerification(name, address, constructorArgs, waitTimeSeconds);
+    }
+    return verification;
+}
+
+/**
  * Check the storage layout of the new implementations against the deployed ones
  */
 export async function checkStorageLayouts(managerConstructorArgs: string[]) {
@@ -161,11 +193,13 @@ export async function checkStorageLayouts(managerConstructorArgs: string[]) {
     // AgglayerManager v1.0.0 (SC v12) is kept in contracts/previousVersions/v12
     const previousManagerFactory = await ethers.getContractFactory('AgglayerManagerV12');
     const managerFactory = await ethers.getContractFactory('AgglayerManager');
-    await upgrades.validateUpgrade(previousManagerFactory, managerFactory, {
-        kind: 'transparent',
+    // constructorArgs is read at runtime (deploy data) but missing from the plugin's ValidationOptions type
+    const validationOptions = {
+        kind: 'transparent' as const,
         constructorArgs: managerConstructorArgs,
-        unsafeAllow: ['constructor', 'state-variable-immutable'],
-    });
+        unsafeAllow: ['constructor' as const, 'state-variable-immutable' as const],
+    };
+    await upgrades.validateUpgrade(previousManagerFactory, managerFactory, validationOptions);
 
     // AgglayerBridge v1.1.0 deployed on L1 is kept as a frozen snapshot in upgrade/previousVersions/bridge
     const buildInfo = await artifacts.getBuildInfo('contracts/AgglayerBridge.sol:AgglayerBridge');
@@ -348,19 +382,11 @@ export async function upgradeV13(upgradeParameters: UpgradeV13Parameters) {
     assert.equal(await newECDSA.version(), TARGET_VERSIONS.aggchainECDSAMultisig);
 
     // Verify on Etherscan
-    const verification: Record<string, unknown> = {};
+    let verification: Record<string, unknown> = {};
     if (!['hardhat', 'localhost'].includes(hre.network.name)) {
-        const toVerify: [string, string, any[]][] = [
-            ['AgglayerManager', deployed.rollupManagerImplementation, managerConstructorArgs],
-            ['AgglayerBridge', deployed.bridgeImplementation, []],
-            ['AggchainFEP', deployed.aggchainFEPImplementation, aggchainArgs],
-            ['AggchainECDSAMultisig', deployed.aggchainECDSAMultisigImplementation, aggchainArgs],
-            ['TokenWrappedBridgeUpgradeable', deployed.wrappedTokenBridgeImplementation, []],
-            ['BridgeLib', deployed.bridgeLib, []],
-        ];
-        for (const [name, address, args] of toVerify) {
-            verification[name] = await trackVerification(name, address, () => verifyContractEtherscan(address, args));
-        }
+        verification = await verifyImplementations(
+            implementationsToVerify(deployed, managerConstructorArgs, aggchainArgs),
+        );
     }
 
     // Timelock operations
